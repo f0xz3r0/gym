@@ -112,7 +112,7 @@ export function ensureJobs(ids: Iterable<string>) {
 }
 
 export const allJobIds = (doc: GameAsset) =>
-  Object.values(doc.steps).flatMap((step) => step.jobs ?? []);
+  Object.values(doc.steps).flatMap((step) => [...(step.jobs ?? []), ...(step.side ?? [])]);
 
 // ------------------------------------------------------------------ toasts
 

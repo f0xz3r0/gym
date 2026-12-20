@@ -8,6 +8,7 @@ import { ParamsForm, type Texts } from "../components/ParamsForm";
 import type { GameAsset } from "./api";
 import { RealSizeFields } from "./GodotCard";
 import { Picker } from "./Picker";
+import { RegenPanel } from "./RegenParts";
 import { Thumb } from "./Preview";
 import {
   act,
@@ -165,6 +166,7 @@ export function StepCard({
 
       {step.id === "concept" && <ConceptPrompt doc={doc} />}
       {step.userInput && <UserInput doc={doc} step={step} />}
+      {step.id === "regen" && <RegenPanel doc={doc} step={step} />}
 
       {list.length > 0 && (
         <div class="results" role="list" aria-label={`${step.title} results`}>

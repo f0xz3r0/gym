@@ -818,3 +818,19 @@ main { flex: 1; }
 .check-good { color: var(--good); }
 .check-bad-text { color: var(--bad); }
 .check-warn-text { color: var(--warn); }
+
+/* Regenerate parts (B49) */
+.regen { display: flex; flex-direction: column; gap: 10px; margin: 8px 0; min-width: 0; max-width: 100%; }
+.regen-bar { display: flex; gap: 8px; flex-wrap: wrap; }
+.regen-overview { width: 100%; max-width: 1350px; border-radius: 6px; border: 1px solid var(--line, #ccc); }
+.regen-group { display: flex; flex-wrap: wrap; gap: 12px; min-width: 0; padding: 10px; border: 1px solid var(--line, #ddd); border-radius: 8px; }
+.regen-picture { display: flex; flex-direction: column; align-items: center; gap: 6px; width: 150px; flex: none; }
+.regen-picture img { width: 150px; height: 150px; object-fit: contain; background: #e8e8ea; border-radius: 6px; }
+.regen-fields { display: flex; flex-wrap: wrap; gap: 8px 14px; align-items: center; flex: 1 1 220px; min-width: 0; }
+.regen-fields input, .regen-fields select { min-width: 0; max-width: 100%; }
+.regen-fields label { display: inline-flex; gap: 6px; align-items: center; }
+.regen-fields label.wide { flex: 1 1 100%; }
+.regen-fields label.wide input { flex: 1; width: 100%; }
+.regen-fields label { max-width: 100%; }
+.regen-turn { display: inline-flex; gap: 4px; align-items: center; flex-wrap: wrap; }
+.regen-fit { flex: 1 1 100%; margin: 0; }

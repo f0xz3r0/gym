@@ -10,6 +10,8 @@ export interface StepState {
   extra?: string[];
   /** The result chosen to feed the next step; newest result when unset. */
   pick?: string | null;
+  /** Jobs that belong to the step but are not its results: Regenerate parts' pictures and part numbers (B49). */
+  side?: string[];
   /** Optional steps: on or off. Unset follows the kind's default. */
   include?: boolean;
   /** Model chosen for this step; unset = recommended. */

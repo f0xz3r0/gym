@@ -16,6 +16,7 @@ export type StepId =
   | "repair"
   | "normals"
   | "parts"
+  | "regen"
   | "rig"
   | "animrig"
   | "motionreader"
@@ -218,6 +219,24 @@ export const STEPS: StepDef[] = [
     heavy: true,
   },
   {
+    id: "regen",
+    title: "Regenerate parts",
+    blurb:
+      "Makes the Split parts pieces you pick again as new, whole models from the concept (FLUX.2-Klein picture, " +
+      "TRELLIS.2 model) and fits them back in place: wheels as copies of ONE mesh, a cab from several pieces, " +
+      "mirrored arms. Every other piece is kept. Pick the pieces and groups in the panel below.",
+    task: "3d-regen-parts",
+    servers: ["regen-parts"],
+    optional: true,
+    // owner, 2026-12-20 (B49, "hybrid"): off by default; switched on per asset
+    defaultOn: never,
+    produces: "mesh",
+    from: { mesh: ["parts"], image: ["concept"] },
+    paramsFrom: (doc) => ({ subject: doc.name }),
+    typical: "about 5 min for 3 groups (wheels, cab, arm: TRELLIS.2 50-130 s each; a turn or snap change: under a minute)",
+    heavy: true,
+  },
+  {
     id: "rig",
     title: "Skeleton (rig)",
     blurb:
@@ -344,7 +363,9 @@ export const stepById = (id: string) => STEPS.find((step) => step.id === id);
 
 /** Final result candidates for Godot, nearest the end first. */
 // "parts" before the mesh chain: Send to Godot takes the split model; the rig steps keep the whole mesh (MESH_CHAIN).
-export const FINAL_CHAIN: StepId[] = ["motion", "textmotion", "mocap", "animate", "rig", "animrig", "parts", ...MESH_CHAIN];
+// "regen" (B49) before "parts": Send to Godot takes the model with the regenerated parts when that step has a result.
+export const FINAL_CHAIN: StepId[] = ["motion", "textmotion", "mocap", "animate", "rig", "animrig", "regen", "parts",
+  ...MESH_CHAIN];
 
 export const KINDS: { id: Kind; label: string; hint: string; purpose: string }[] = [
   { id: "prop", label: "Prop", hint: "Barrels, rocks, furniture", purpose: "Object reference" },
