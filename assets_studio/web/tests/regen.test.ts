@@ -3,8 +3,9 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 
-import { groupKeys, parseParts, readPlan } from "../src/pipeline/RegenParts";
+import { groupKeys, parseParts, readPlan } from "../src/pipeline/regenPlan";
 import { FINAL_CHAIN, STEPS } from "../src/pipeline/steps";
+import { pictureMatches } from "../src/pipeline/views";
 
 const regen = STEPS.find((step) => step.id === "regen")!;
 
@@ -21,4 +22,16 @@ test("group keys and part lists", () => {
   assert.deepEqual(parseParts("part-11, 12 12 14"), [11, 12, 14]);
   assert.deepEqual(readPlan("not json"), { groups: [] });
   assert.equal(readPlan('{"groups":[{"name":"Cab","parts":[3,6],"mode":"merge"}]}').groups[0]?.name, "Cab");
+});
+
+test("a group's picture is found again only for the same seed, angles and picture", () => {
+  const group = { name: "Wheels", what: "", parts: [1, 2], mode: "repeat" as const };
+  assert.ok(pictureMatches({ group: "wheels", seed: 101 }, "wheels", group));
+  assert.ok(!pictureMatches({ group: "wheels", seed: 102 }, "wheels", group));
+  const mine = { ...group, images: [{ asset: "tyre", view: null }] };
+  assert.ok(!pictureMatches({ group: "wheels", seed: 101 }, "wheels", mine)); // the drawn one is not yours
+  assert.ok(pictureMatches({ group: "wheels", seed: 101, asset: "tyre" }, "wheels", mine));
+  const sheet = { ...mine, angles: "sheet" as const, sheet_seed: 7 };
+  assert.ok(pictureMatches({ group: "wheels", seed: 101, angles: "sheet", sheet_seed: 7, sheet_model: "klein" }, "wheels", sheet));
+  assert.ok(!pictureMatches({ group: "wheels", seed: 101, angles: "sheet", sheet_seed: 8, sheet_model: "klein" }, "wheels", sheet));
 });

@@ -21,6 +21,7 @@ import {
   PENDING,
   picked,
   sizePrompt,
+  skippedFor,
   sources,
   stepJobs,
   withoutSize,
@@ -308,6 +309,7 @@ export function planRemaining(doc: GameAsset): ChainPlan {
   const run: StepDef[] = [];
   for (const step of STEPS) {
     if (!included(doc, step)) continue;
+    if (skippedFor(world, step)) continue; // a later step has a result brought in from outside (prompt x1)
     if (!chosen(world, step)) return { run, problem: `No model is set up for “${step.title}”.` };
     if (step.userInput && !stepOf(doc, step.id).reference) continue; // waits for the user's pick
     if (step.id === "concept" && conceptAsIs(doc)) continue; // the user's own picture is the concept
@@ -393,7 +395,17 @@ export const addExisting = (doc: GameAsset, step: StepDef, asset: Asset) =>
   });
 
 export async function upload(doc: GameAsset, step: StepDef, file: File) {
-  const asset = await api.upload(file, `${doc.name} · ${step.title}`);
+  const title = `${doc.name} · ${step.title}`;
+  if (step.produces === "mesh") {
+    // prompt x1: any 3D file; the Studio converts .gltf/.fbx/.obj/.blend to GLB with Blender and says what was lost
+    const { asset, report } = await pipelineApi.importModel(file, title);
+    putAsset(asset);
+    await addExisting(doc, step, asset);
+    if (report.lost?.length) toast(`${step.title}: brought in. Not carried over: ${report.lost.join("; ")}.`, "info");
+    else if (report.converted) toast(`${step.title}: ${file.name} converted to GLB and brought in.`, "good");
+    return asset;
+  }
+  const asset = await api.upload(file, title);
   putAsset(asset);
   await addExisting(doc, step, asset);
   return asset;

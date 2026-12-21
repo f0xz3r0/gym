@@ -184,7 +184,7 @@ main { flex: 1; }
 .stepper-item.s-running .stepper-dot { background: var(--live); animation: breathe 1.4s ease-in-out infinite; }
 .stepper-item.s-failed .stepper-dot { background: var(--bad); }
 .stepper-item.s-stale .stepper-dot { background: var(--warn); }
-.stepper-item.s-off { opacity: 0.45; }
+.stepper-item.s-off, .stepper-item.s-skipped { opacity: 0.45; }
 .stepper-item.s-off .stepper-dot { background: repeating-linear-gradient(90deg, var(--border) 0 4px, transparent 4px 7px); }
 .stepper-label { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 
@@ -220,6 +220,7 @@ main { flex: 1; }
 .step { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); padding: 16px 18px; display: flex; flex-direction: column; gap: 12px; box-shadow: var(--shadow); scroll-margin-top: 130px; }
 .step.state-running { border-color: color-mix(in srgb, var(--live) 50%, var(--border)); }
 .step.state-failed { border-color: color-mix(in srgb, var(--bad) 45%, var(--border)); }
+.step.state-skipped { opacity: 0.7; }
 .step.off { background: transparent; box-shadow: none; border-style: dashed; padding: 12px 18px; }
 .step.off .step-title p { display: none; }
 .step.off h3 { color: var(--muted); font-weight: 550; }
@@ -834,3 +835,15 @@ main { flex: 1; }
 .regen-fields label { max-width: 100%; }
 .regen-turn { display: inline-flex; gap: 4px; align-items: center; flex-wrap: wrap; }
 .regen-fit { flex: 1 1 100%; margin: 0; }
+
+/* Your own picture and multiple angles (2026-12-20): ViewsChooser.tsx */
+.regen-fields div.wide { flex: 1 1 100%; min-width: 0; }
+.views-chooser { display: flex; flex-direction: column; gap: 6px; min-width: 0; }
+.views-shape { margin: 8px 0; }
+.views-row { display: flex; flex-wrap: wrap; gap: 6px 12px; align-items: center; min-width: 0; }
+.views-row label { display: inline-flex; gap: 6px; align-items: center; }
+.views-label { font-weight: 600; min-width: 60px; }
+.views-image { display: inline-flex; gap: 4px; align-items: center; }
+.views-image .thumb { width: 56px; height: 56px; }
+.views-image .thumb img { width: 56px; height: 56px; object-fit: contain; background: #e8e8ea; border-radius: 4px; }
+.views-preview img { max-width: 100%; max-height: 260px; border-radius: 6px; border: 1px solid var(--line, #ccc); }

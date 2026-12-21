@@ -98,6 +98,9 @@ export const STEPS: StepDef[] = [
     defaultOn: always,
     produces: "mesh",
     from: { image: ["cutout", "concept"] },
+    // Pixal3D Views only (other models do not know "subject"): the turnaround prompt names the object; characters
+    // and creatures keep 3b's character prompt
+    paramsFrom: (doc) => ({ subject: doc.kind === "character" || doc.kind === "creature" ? "character" : doc.name }),
     typical: "about 2 min",
     heavy: true,
   },
@@ -502,11 +505,12 @@ export function conceptAsIs(doc: GameAsset): boolean {
 
 /** A step as it runs now: with a reference picture the concept is an image
  * edit (Qwen-Image, picture + description) instead of text-to-image. */
-/** Shape servers only for characters and creatures: four views from a turnaround sheet (Phase 3 3b, owner 2026-11-21). */
-export const CHARACTER_ONLY_SERVERS = ["pixal3d-views"];
+/** Shape servers only for some kinds. Empty since 2026-12-20: "Pixal3D Views" (several views -> Pixal3D multi-view)
+ * was for characters and creatures (3b, owner 2026-11-21); the owner asked for multiple angles for any picture. */
+export const CHARACTER_ONLY_SERVERS: string[] = [];
 
 export function effective(world: World, step: StepDef): StepDef {
-  if (step.id === "shape" && world.doc.kind !== "character" && world.doc.kind !== "creature")
+  if (step.id === "shape" && world.doc.kind !== "character" && world.doc.kind !== "creature" && CHARACTER_ONLY_SERVERS.length)
     return { ...step, servers: step.servers.filter((id) => !CHARACTER_ONLY_SERVERS.includes(id)) };
   if (step.id !== "concept" || !conceptReference(world.doc)) return step;
   return { ...step, task: "image-to-image", servers: ["qwen-image"] };
@@ -569,13 +573,52 @@ export function picked(world: World, step: StepDef): Result | undefined {
   return asset && (asset.deleted_at || jobsLoaded) ? list[0] : undefined;
 }
 
-/** Which earlier step feeds each input role (included steps only). */
+// ------------------------------------------------------------------ imported results (prompt x1, 2026-11-21)
+
+/** A step's place in the pipeline (STEPS order). */
+const position = (id: string) => STEPS.findIndex((step) => step.id === id);
+
+/** The latest step (pipeline order) whose picked result was added by hand: a model or picture made outside the
+ * pipeline (an upload, a Library pick, Build in Blender, Send to Studio from Blender). Undefined when none. */
+export function importAnchor(world: World): StepDef | undefined {
+  let anchor: StepDef | undefined;
+  for (const step of STEPS) {
+    if (!included(world.doc, step)) continue;
+    const result = picked(world, step);
+    if (result && !result.job) anchor = step;
+  }
+  return anchor;
+}
+
+/** True for an included step before the import anchor that has no result of its own and nothing running: it is not
+ * needed, because a later step already has a result brought in from outside. It can still be run by hand. */
+export function skippedFor(world: World, step: StepDef, anchor = importAnchor(world)): boolean {
+  if (!anchor || anchor.id === step.id) return false;
+  if (position(step.id) >= position(anchor.id)) return false;
+  if (!included(world.doc, step) || picked(world, step)) return false;
+  return !stepJobs(world, step).some((job) => PENDING.has(job.status));
+}
+
+/** Which earlier step feeds each input role (included steps only). Steps skipped for an import are passed over;
+ * when every step a role could come from is skipped, the imported result itself feeds it, if it is the same kind
+ * (a mesh role takes an imported mesh: a textured model imported at Paint is also the Clean UVs step's mesh). */
 export function sources(world: World, step: StepDef): Record<string, StepDef | undefined> {
+  const anchor = importAnchor(world);
   return Object.fromEntries(
-    Object.entries(step.from).map(([role, ids]) => [
-      role,
-      ids.map(stepById).find((source) => source && included(world.doc, source)),
-    ]),
+    Object.entries(step.from).map(([role, ids]) => {
+      const steps = ids.map(stepById).filter((source): source is StepDef => !!source);
+      const found = steps.find((source) => included(world.doc, source) && !skippedFor(world, source, anchor));
+      if (found) return [role, found];
+      const fallback =
+        anchor &&
+        anchor.id !== step.id &&
+        position(anchor.id) < position(step.id) &&
+        steps.some((source) => skippedFor(world, source, anchor)) &&
+        steps[0]?.produces === anchor.produces
+          ? anchor
+          : undefined;
+      return [role, fallback];
+    }),
   );
 }
 
@@ -625,10 +668,11 @@ function usedInput(world: World, job: Job, role: string): string | undefined {
   return world.jobs.get(dep.job_id)?.outputs[dep.output_index ?? 0];
 }
 
-export type Status = "off" | "running" | "failed" | "stale" | "done" | "ready" | "blocked" | "nomodel";
+export type Status = "off" | "skipped" | "running" | "failed" | "stale" | "done" | "ready" | "blocked" | "nomodel";
 
 export function status(world: World, step: StepDef): Status {
   if (!included(world.doc, step)) return "off";
+  if (skippedFor(world, step)) return "skipped";
   const jobs = stepJobs(world, step);
   if (jobs.some((job) => PENDING.has(job.status))) return "running";
   const result = picked(world, step);

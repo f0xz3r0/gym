@@ -10,57 +10,11 @@ import type { GameAsset } from "./api";
 import { act, stepOf, toast, update, worldOf } from "./state";
 import { inputsNow, PENDING, picked, stepJobs, type StepDef } from "./steps";
 import { JobProgress } from "./ui";
+import { ViewsChooser } from "./ViewsChooser";
+import { angleChoice, pictureMatches } from "./views";
+import { groupKeys, parseParts, readPlan, REGEN_SERVER, type RegenGroup, type RegenPlan, TURNS } from "./regenPlan";
 
-export const REGEN_SERVER = "regen-parts";
-const TURNS = [0, 90, 180, 270];
-
-export interface RegenGroup {
-  name: string;
-  what: string;
-  parts: number[];
-  mode: "repeat" | "merge";
-  mirror?: boolean;
-  twin?: number[];
-  both_sides?: boolean;
-  fit?: "auto" | "uniform" | "box";
-  turn?: [number, number, number] | null;
-  flip?: boolean;
-  picture?: "klein" | "qwen";
-  seed?: number;
-  colour?: boolean;
-}
-
-export interface RegenPlan {
-  groups: RegenGroup[];
-}
-
-/** Same as regen_parts_plan.key_of (the service names a group's pictures by it). */
-export function groupKeys(groups: RegenGroup[]): string[] {
-  const keys: string[] = [];
-  groups.forEach((group, index) => {
-    let key =
-      (group.name || `Group ${index + 1}`).toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "").slice(0, 40) ||
-      "group";
-    while (keys.includes(key)) key += "-2";
-    keys.push(key);
-  });
-  return keys;
-}
-
-export function readPlan(text: unknown): RegenPlan {
-  try {
-    const data = (typeof text === "string" ? JSON.parse(text) : text) as { groups?: unknown } | null | undefined;
-    if (data && Array.isArray(data.groups)) return { groups: data.groups as RegenGroup[] };
-  } catch {
-    // an unreadable plan starts empty
-  }
-  return { groups: [] };
-}
-
-/** "11, 12 14" -> [11, 12, 14]; "part-03" works too. */
-export function parseParts(text: string): number[] {
-  return [...new Set((text.match(/\d+/g) ?? []).map(Number).filter((n) => n > 0))];
-}
+export { groupKeys, parseParts, readPlan, REGEN_SERVER, type RegenGroup, type RegenPlan } from "./regenPlan";
 
 /** A list of part numbers typed as text; kept as typed until the field is left (the page refreshes while you type). */
 function NumbersInput({ value, placeholder, onCommit }: { value: number[]; placeholder: string; onCommit: (parts: number[]) => void }) {
@@ -191,11 +145,10 @@ export function RegenPanel({ doc, step }: { doc: GameAsset; step: StepDef }) {
   }
 
   function pictureFor(index: number): Asset | undefined {
-    const seed = plan.groups[index]?.seed ?? 101;
-    return pictures.find((asset) => {
-      const meta = asset.meta as { group?: string; seed?: number };
-      return meta.group === keys[index] && meta.seed === seed;
-    });
+    const group = plan.groups[index];
+    if (!group) return undefined;
+    // with a sheet, the views come from the same cached sheet whatever was dropped: the newest matching picture
+    return pictures.find((asset) => pictureMatches(asset.meta as Record<string, unknown>, keys[index]!, group));
   }
 
   return (
@@ -254,15 +207,18 @@ export function RegenPanel({ doc, step }: { doc: GameAsset; step: StepDef }) {
         const picture = pictureFor(index);
         const turn = group.turn ?? null;
         const record = fit?.find((item) => item.group === keys[index]);
+        const choice = angleChoice(group);
+        const several = choice.angles !== "one";
+        const drawn = choice.images.length === 0;
         return (
           <div class="regen-group" key={index}>
             <div class="regen-picture">
-              {picture ? (
+              {picture && !several ? (
                 <a href={picture.file_url} target="_blank" rel="noreferrer">
                   <img src={picture.file_url} alt={`${group.name} picture`} />
                 </a>
               ) : (
-                <span class="muted small">No picture yet</span>
+                <span class="muted small">{several ? (picture ? "Views below" : "No views yet") : "No picture yet"}</span>
               )}
               <button
                 class="button small ghost"
@@ -281,7 +237,7 @@ export function RegenPanel({ doc, step }: { doc: GameAsset; step: StepDef }) {
                 }}
                 disabled={!inputs?.image}
               >
-                {picture ? "Retry picture" : "Make picture"}
+                {drawn ? (picture ? "Retry picture" : "Make picture") : picture ? "Again" : several ? "Show the views" : "Cut out"}
               </button>
             </div>
             <div class="regen-fields">
@@ -293,15 +249,28 @@ export function RegenPanel({ doc, step }: { doc: GameAsset; step: StepDef }) {
                   onBlur={() => dirty && void save(plan)}
                 />
               </label>
-              <label class="wide">
-                What to draw{" "}
-                <input
-                  value={group.what}
-                  placeholder="one single wheel: the black tyre with its silver hub, standing upright, without the truck"
-                  onInput={(e) => edit(index, { what: e.currentTarget.value }, false)}
-                  onBlur={() => dirty && void save(plan)}
+              {drawn && (
+                <label class="wide">
+                  What to draw{" "}
+                  <input
+                    value={group.what}
+                    placeholder="one single wheel: the black tyre with its silver hub, standing upright, without the truck"
+                    onInput={(e) => edit(index, { what: e.currentTarget.value }, false)}
+                    onBlur={() => dirty && void save(plan)}
+                  />
+                </label>
+              )}
+              <div class="wide">
+                <ViewsChooser
+                  doc={doc}
+                  value={choice}
+                  onChange={(change) => edit(index, change)}
+                  allowOne={true}
+                  allowDrawn={true}
+                  preview={several ? picture : undefined}
+                  onPreview={() => makePictures(keys[index])}
                 />
-              </label>
+              </div>
               <label>
                 Parts{" "}
                 <NumbersInput
@@ -393,7 +362,7 @@ export function RegenPanel({ doc, step }: { doc: GameAsset; step: StepDef }) {
                   Mirror the part
                 </label>
               </span>
-              <label>
+              <label hidden={!drawn}>
                 Picture{" "}
                 <select
                   value={group.picture ?? "klein"}

@@ -1,5 +1,5 @@
 // Pipeline documents and Godot export (served by pipeline_api.py beside the studio).
-import { ApiError } from "../api/client";
+import { ApiError, type Asset } from "../api/client";
 
 export type Kind = "prop" | "character" | "creature" | "mechanical";
 
@@ -155,7 +155,51 @@ async function call<T>(method: string, path: string, body?: unknown): Promise<T>
   return (await response.json()) as T;
 }
 
+/** What converting an outside 3D file found and left behind (assets-studio/model_import.py, prompt x1). */
+export interface ImportReport {
+  ok: boolean;
+  format?: string;
+  converted?: boolean;
+  lost?: string[];
+  original?: string | null;
+  found?: { meshes?: number; armatures?: number; actions?: number; triangles?: number; materials?: number };
+  error?: string;
+}
+
+/** Steps a model made elsewhere can be brought into (GET /api/pipeline/import-steps). */
+export interface ImportStep {
+  id: string;
+  title: string;
+  hint: string;
+}
+
+async function raw<T>(path: string, body: Blob): Promise<T> {
+  const response = await fetch(path, { method: "POST", body, headers: { "Content-Type": "application/octet-stream" } });
+  if (!response.ok) {
+    let message = `${response.status} ${response.statusText}`;
+    try {
+      const detail = ((await response.json()) as { detail?: unknown }).detail;
+      if (typeof detail === "string") message = detail;
+    } catch {
+      // Not JSON: keep the status line.
+    }
+    throw new ApiError(message);
+  }
+  return (await response.json()) as T;
+}
+
 export const pipelineApi = {
+  /** Use my own… on a mesh step: .glb as it is, .gltf/.fbx/.obj/.blend converted by Blender (prompt x1) */
+  importModel: (file: File, title: string) =>
+    raw<{ asset: Asset; report: ImportReport }>(
+      `/api/pipeline/import-model?file_name=${encodeURIComponent(file.name)}&title=${encodeURIComponent(title)}`,
+      file,
+    ),
+  importSteps: () => call<ImportStep[]>("GET", "/api/pipeline/import-steps"),
+  attach: (id: string, body: { step: string; library_asset: string; switch_off?: string[] }) =>
+    call<GameAsset>("POST", `/api/pipeline/assets/${id}/attach`, body),
+  fromModel: (body: { name: string; kind: Kind; idea?: string; step?: string; library_asset: string; switch_off?: string[] }) =>
+    call<GameAsset>("POST", "/api/pipeline/assets/from-model", body),
   list: () => call<GameAsset[]>("GET", "/api/pipeline/assets"),
   get: (id: string) => call<GameAsset>("GET", `/api/pipeline/assets/${id}`),
   create: (body: { name: string; kind: Kind; idea: string }) =>

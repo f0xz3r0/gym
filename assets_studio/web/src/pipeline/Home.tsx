@@ -54,7 +54,7 @@ export function assetProgress(doc: GameAsset) {
   const states = steps.map((step) => ({ step, state: status(world, step) }));
   const running = states.find((item) => item.state === "running");
   const failed = states.find((item) => item.state === "failed");
-  const next = states.find((item) => item.state !== "done");
+  const next = states.find((item) => item.state !== "done" && item.state !== "skipped");
   const sent = (doc.godot.exports ?? []).at(-1);
   const line = running
     ? `${running.step.title}: working…`

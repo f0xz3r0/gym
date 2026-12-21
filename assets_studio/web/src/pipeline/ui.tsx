@@ -8,6 +8,7 @@ import type { Status } from "./steps";
 
 export const STATUS_TEXT: Record<Status, string> = {
   off: "Skipped",
+  skipped: "Not needed (imported later)",
   running: "Working",
   failed: "Failed",
   stale: "Needs update",

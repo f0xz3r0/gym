@@ -4,6 +4,7 @@ import type { Asset, InputSpec } from "../api/client";
 import { AssetPreview } from "../components/AssetPreview";
 import { InputPicker } from "../components/InputPicker";
 import { hrefLibrary } from "../state/router";
+import { SendToAsset } from "../pipeline/SendToAsset";
 import "./blender-builder.css";
 
 type Draft = {
@@ -68,6 +69,7 @@ function recommendedModel(models: BuilderModel[]) {
 function Result({ job, onOpen, onReuse, opening }: { job: BuilderJob; onOpen: () => void; onReuse: () => void; opening: boolean }) {
   const [view, setView] = useState<"render" | "model">("render");
   const [imageName, setImageName] = useState("");
+  const [sendingTo, setSendingTo] = useState(false);
   const images = job.files.filter(file => file.kind === "image");
   const image = images.find(file => file.name === imageName) ?? images[0];
   const model = job.files.find(file => file.kind === "glb");
@@ -113,9 +115,15 @@ function Result({ job, onOpen, onReuse, opening }: { job: BuilderJob; onOpen: ()
     </>}
     {(mainDownloads.length > 0 || job.library_asset) && <div class="builder-downloads" aria-label="Asset files">
       {job.library_asset && <a class="button" href={hrefLibrary(job.library_asset)}>Open in Library</a>}
+      {job.library_asset && job.status === "succeeded" && <button class="button primary" onClick={() => setSendingTo(true)}
+        title="Make this build a step result of a game asset, then go on to Send to Godot">Send to a game asset…</button>}
       {mainDownloads.map(file => <a class="button" key={file.name} href={file.url} download={file.name}>{file.label}</a>)}
     </div>}
     {job.library_warning && <p class="hint" role="status">{job.library_warning}</p>}
+    {sendingTo && job.library_asset && <SendToAsset libraryAsset={job.library_asset}
+      name={(job.title ?? (job.prompt || "Blender build")).slice(0, 60)}
+      kind={job.controls && job.controls.length > 0 ? "mechanical" : "prop"}
+      idea={job.prompt} onClose={() => setSendingTo(false)} />}
     {job.controls && job.controls.length > 0 && <details><summary>Movable controls</summary><p class="hint">The Blender project keeps these controls editable. See the included instructions for how to pose it.</p><div class="builder-controls">{job.controls.map((control, index) => typeof control === "string" ?
       <span key={index}>{control.replaceAll("_", " ")}</span> : <div class="builder-control-group" key={index}>
         <strong>{control.object.replaceAll("_", " ")}</strong><div class="builder-controls">{Object.entries(control.properties).map(([property, value]) => <span key={property}>{property.replaceAll("_", " ")}: {String(value)}</span>)}</div>

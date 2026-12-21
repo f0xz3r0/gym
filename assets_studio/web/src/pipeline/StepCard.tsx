@@ -9,6 +9,7 @@ import type { GameAsset } from "./api";
 import { RealSizeFields } from "./GodotCard";
 import { Picker } from "./Picker";
 import { RegenPanel } from "./RegenParts";
+import { ShapeViews } from "./ViewsChooser";
 import { Thumb } from "./Preview";
 import {
   act,
@@ -48,6 +49,7 @@ import {
   PENDING,
   picked,
   results,
+  importAnchor,
   sources,
   status,
   stepJobs,
@@ -167,6 +169,7 @@ export function StepCard({
       {step.id === "concept" && <ConceptPrompt doc={doc} />}
       {step.userInput && <UserInput doc={doc} step={step} />}
       {step.id === "regen" && <RegenPanel doc={doc} step={step} />}
+      {step.id === "shape" && <ShapeViews doc={doc} step={step} />}
 
       {list.length > 0 && (
         <div class="results" role="list" aria-label={`${step.title} results`}>
@@ -265,6 +268,12 @@ export function StepCard({
           </div>
         </div>
       )}
+      {state === "skipped" && (
+        <p class="note">
+          Not needed: <b>{importAnchor(world)?.title}</b> already has a model you brought in, so this step is passed over.
+          You can still run it by hand.
+        </p>
+      )}
       {state === "blocked" && (
         <p class="note">
           {missing ? <>Needs a result from <b>{missing.title}</b> first.</> : "Turn on an earlier step that this one can build from."}
@@ -330,8 +339,11 @@ export function StepCard({
             Select…
           </button>
         )}
-        {(step.produces === "image" || step.id === "shape") && (
-          <button class="button small ghost" onClick={() => setAdding(true)}>
+        {(step.produces === "image" || step.produces === "mesh") && (
+          <button class="button small ghost" title={step.produces === "mesh"
+              ? "Use a model made outside the pipeline (.glb, .gltf, .fbx, .obj or .blend; from the Library or a file). " +
+                "Earlier steps without a result are then passed over."
+              : undefined} onClick={() => setAdding(true)}>
             Use my own…
           </button>
         )}
@@ -371,7 +383,7 @@ export function StepCard({
       {adding && (
         <Picker
           kind={step.produces}
-          title={`Use your own ${step.produces === "image" ? "image" : "3D model (.glb)"} for “${step.title}”`}
+          title={`Use your own ${step.produces === "image" ? "image" : "3D model"} for “${step.title}”`}
           onPick={(asset: Asset) => {
             void act(() => addExisting(doc, step, asset));
             onSelect({ step: step.id, asset: asset.id });

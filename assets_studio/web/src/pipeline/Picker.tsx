@@ -9,7 +9,8 @@ import { Modal } from "./ui";
 
 const ACCEPT: Record<string, string> = {
   image: "image/png,image/jpeg,image/webp",
-  mesh: ".glb,model/gltf-binary", video: "video/mp4,video/webm,video/quicktime" };
+  // prompt x1: other 3D files are converted to GLB by the Studio (Blender, no GPU) when uploaded
+  mesh: ".glb,.gltf,.fbx,.obj,.blend,model/gltf-binary", video: "video/mp4,video/webm,video/quicktime" };
 
 export function Picker({
   kind,
