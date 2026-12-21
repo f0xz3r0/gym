@@ -17,6 +17,8 @@ export type StepId =
   | "normals"
   | "parts"
   | "regen"
+  | "clean"
+  | "reparts"
   | "rig"
   | "animrig"
   | "motionreader"
@@ -54,6 +56,11 @@ export interface StepDef {
 const always = () => true;
 const never = () => false;
 const MESH_CHAIN: StepId[] = ["normals", "repair", "rebake", "paint", "gamemesh", "cleanup", "detail", "shape"];
+/** The bare geometry, before Game mesh and paint (owner 2026-12-21: "no texturing / painting until the model is in
+ *  good shape"). */
+const GEOMETRY: StepId[] = ["cleanup", "detail", "shape"];
+/** The model in parts, before paint: Clean shapes, Regenerate parts or Split parts, newest first. */
+const PARTS_CHAIN: StepId[] = ["clean", "regen", "parts"];
 /** Asset class for the Rebake step's texture cap (plan/STANDARDS.md section 1), until assets carry their own (2c). */
 const ASSET_CLASS: Record<Kind, string> = {
   prop: "small prop",
@@ -132,6 +139,57 @@ export const STEPS: StepDef[] = [
     typical: "about 30 s",
   },
   {
+    id: "parts",
+    title: "Split parts",
+    blurb:
+      "Splits the shape into its parts (wheels, doors, lids, arms) with P3-SAM; each part becomes its own " +
+      "node in Godot with its pivot at its centre and its own collision, so a wheel can turn. Runs before paint: the parts are painted together at the end.",
+    task: "3d-parts",
+    servers: ["parts"],
+    optional: true,
+    // owner, 2026-11-21 (B48): on for vehicles, an option for everything else
+    defaultOn: (kind) => kind === "mechanical",
+    produces: "mesh",
+    // owner 2026-12-21: geometry first, paint last: splits the bare shape, before Game mesh and paint
+    from: { mesh: GEOMETRY },
+    typical: "about 1 min",
+    heavy: true,
+  },
+  {
+    id: "regen",
+    title: "Regenerate parts",
+    blurb:
+      "Makes the Split parts pieces you pick again as new, whole models from the concept (FLUX.2-Klein picture, " +
+      "TRELLIS.2 model) and fits them back in place: wheels as copies of ONE mesh, a cab from several pieces, " +
+      "mirrored arms. Every other piece is kept. Pick the pieces and groups in the panel below.",
+    task: "3d-regen-parts",
+    servers: ["regen-parts"],
+    optional: true,
+    // owner, 2026-12-20 (B49, "hybrid"): off by default; switched on per asset
+    defaultOn: never,
+    produces: "mesh",
+    from: { mesh: ["parts"], image: ["concept"] },
+    paramsFrom: (doc) => ({ subject: doc.name }),
+    typical: "about 5 min for 3 groups (wheels, cab, arm: TRELLIS.2 50-130 s each; a turn or snap change: under a minute)",
+    heavy: true,
+  },
+  {
+    id: "clean",
+    title: "Clean shapes",
+    blurb:
+      "Rebuilds simple pieces as clean geometry: round ones (wheels, barrels, pipes) as exact circles, boxes as " +
+      "boxes, and the flat areas of everything else made truly flat. Same-size wheels share one mesh. Works on " +
+      "Split parts pieces or on a whole model. Look at the guesses and change any piece in the panel below.",
+    task: "3d-clean-shapes",
+    servers: ["clean-shapes"],
+    optional: true,
+    // owner, 2026-12-21: an option for all models; off until switched on
+    defaultOn: never,
+    produces: "mesh",
+    from: { mesh: ["regen", "parts", ...GEOMETRY] },
+    typical: "about 10 s",
+  },
+  {
     id: "gamemesh",
     title: "Game-ready mesh",
     blurb:
@@ -142,7 +200,8 @@ export const STEPS: StepDef[] = [
     optional: true,
     defaultOn: always,
     produces: "mesh",
-    from: { mesh: ["cleanup", "detail", "shape"] },
+    // a split model (Split parts and after) is cut part by part, then joined for paint (parts_paint_blender.py)
+    from: { mesh: [...PARTS_CHAIN, "cleanup", "detail", "shape"] },
     // prompt 2d: method "class" and faces 0 take the class default (best-quads or decimate to the budget)
     params: { method: "class", faces: 0 },
     paramsFrom: (doc) => ({ asset_class: doc.asset_class || "", profile: doc.profile || "", kind: doc.kind }),
@@ -158,7 +217,7 @@ export const STEPS: StepDef[] = [
     optional: false,
     defaultOn: always,
     produces: "mesh",
-    from: { mesh: ["gamemesh", "cleanup", "detail", "shape"], image: ["cutout", "concept"] },
+    from: { mesh: ["gamemesh", ...PARTS_CHAIN, "cleanup", "detail", "shape"], image: ["cutout", "concept"] },
     typical: "about 2 min",
     heavy: true,
   },
@@ -174,7 +233,7 @@ export const STEPS: StepDef[] = [
     // on by default (owner, 2026-11-17, prompt 2b); still switchable per asset
     defaultOn: always,
     produces: "mesh",
-    from: { mesh: ["gamemesh", "cleanup", "detail", "shape"], painted: ["paint"] },
+    from: { mesh: ["gamemesh", ...PARTS_CHAIN, "cleanup", "detail", "shape"], painted: ["paint"] },
     paramsFrom: (doc) => ({ asset_class: ASSET_CLASS[doc.kind] }),
     typical: "about 30 s (a 4096 texture: about 1 min)",
   },
@@ -208,38 +267,19 @@ export const STEPS: StepDef[] = [
     typical: "about 10 s",
   },
   {
-    id: "parts",
-    title: "Split parts",
+    id: "reparts",
+    title: "Back to parts",
     blurb:
-      "Splits the finished mesh into its parts (wheels, doors, lids, arms) with P3-SAM; each part becomes its own " +
-      "node in Godot with its pivot at its centre and its own collision, so a wheel can turn. Textures are kept.",
-    task: "3d-parts",
-    servers: ["parts"],
+      "The painted model goes back into its parts (from Split parts, Regenerate parts or Clean shapes): each part " +
+      "keeps its paint, its own node and pivot for Godot, and copies such as wheels stay one shared mesh.",
+    task: "3d-back-to-parts",
+    servers: ["clean-shapes"],
     optional: true,
-    // owner, 2026-11-21 (B48): on for vehicles, an option for everything else
+    // on whenever Split parts is (see included())
     defaultOn: (kind) => kind === "mechanical",
     produces: "mesh",
-    from: { mesh: MESH_CHAIN },
-    typical: "about 1 min",
-    heavy: true,
-  },
-  {
-    id: "regen",
-    title: "Regenerate parts",
-    blurb:
-      "Makes the Split parts pieces you pick again as new, whole models from the concept (FLUX.2-Klein picture, " +
-      "TRELLIS.2 model) and fits them back in place: wheels as copies of ONE mesh, a cab from several pieces, " +
-      "mirrored arms. Every other piece is kept. Pick the pieces and groups in the panel below.",
-    task: "3d-regen-parts",
-    servers: ["regen-parts"],
-    optional: true,
-    // owner, 2026-12-20 (B49, "hybrid"): off by default; switched on per asset
-    defaultOn: never,
-    produces: "mesh",
-    from: { mesh: ["parts"], image: ["concept"] },
-    paramsFrom: (doc) => ({ subject: doc.name }),
-    typical: "about 5 min for 3 groups (wheels, cab, arm: TRELLIS.2 50-130 s each; a turn or snap change: under a minute)",
-    heavy: true,
+    from: { mesh: ["normals", "repair", "rebake", "paint"], parts: PARTS_CHAIN },
+    typical: "about 10 s",
   },
   {
     id: "rig",
@@ -367,10 +407,10 @@ export const STEPS: StepDef[] = [
 export const stepById = (id: string) => STEPS.find((step) => step.id === id);
 
 /** Final result candidates for Godot, nearest the end first. */
-// "parts" before the mesh chain: Send to Godot takes the split model; the rig steps keep the whole mesh (MESH_CHAIN).
-// "regen" (B49) before "parts": Send to Godot takes the model with the regenerated parts when that step has a result.
-export const FINAL_CHAIN: StepId[] = ["motion", "textmotion", "mocap", "animate", "rig", "animrig", "regen", "parts",
-  ...MESH_CHAIN];
+// Send to Godot: the painted parts first ("reparts", owner 2026-12-21: parts are painted together after the geometry
+// steps); then the painted whole model; then the unpainted parts and the bare shape.
+export const FINAL_CHAIN: StepId[] = ["motion", "textmotion", "mocap", "animate", "rig", "animrig", "reparts",
+  "normals", "repair", "rebake", "paint", "gamemesh", ...PARTS_CHAIN, "cleanup", "detail", "shape"];
 
 export const KINDS: { id: Kind; label: string; hint: string; purpose: string }[] = [
   { id: "prop", label: "Prop", hint: "Barrels, rocks, furniture", purpose: "Object reference" },
@@ -392,6 +432,11 @@ export const stepState = (doc: GameAsset, id: string): StepState => doc.steps[id
 
 export function included(doc: GameAsset, step: StepDef): boolean {
   if (!step.optional) return true;
+  // Back to parts follows Split parts unless set on its own
+  if (step.id === "reparts" && stepState(doc, "reparts").include === undefined) {
+    const parts = STEPS.find((item) => item.id === "parts");
+    return parts ? included(doc, parts) : false;
+  }
   return stepState(doc, step.id).include ?? step.defaultOn(doc.kind);
 }
 

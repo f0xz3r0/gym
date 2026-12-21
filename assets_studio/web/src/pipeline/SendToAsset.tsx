@@ -11,7 +11,7 @@ const NEW = "__new__";
 /** A build is already textured, with its own UVs, materials and named parts: it lands as the painted model, and the
  * two steps that would replace those are switched off for that asset (the owner can switch them back on). */
 export const BUILD_STEP = "paint";
-export const BUILD_SWITCH_OFF = ["rebake", "parts", "regen"];
+export const BUILD_SWITCH_OFF = ["rebake", "parts", "regen", "clean", "reparts"];
 
 export function SendToAsset({
   libraryAsset,

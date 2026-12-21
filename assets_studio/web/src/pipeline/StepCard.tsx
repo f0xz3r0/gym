@@ -10,6 +10,7 @@ import type { GameAsset } from "./api";
 import { RealSizeFields } from "./GodotCard";
 import { Picker } from "./Picker";
 import { RegenPanel } from "./RegenParts";
+import { CleanPanel } from "./CleanShapes";
 import { ShapeViews } from "./ViewsChooser";
 import { Thumb } from "./Preview";
 import {
@@ -187,6 +188,7 @@ export function StepCard({
       )}
 
       {step.id === "regen" && <RegenPanel doc={doc} step={step} />}
+      {step.id === "clean" && <CleanPanel doc={doc} step={step} />}
       {step.id === "shape" && <ShapeViews doc={doc} step={step} />}
 
 

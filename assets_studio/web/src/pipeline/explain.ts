@@ -110,6 +110,8 @@ export const EXPLAIN: Record<string, Explain> = {
   plan: { hidden: true },
   subject: { hidden: true },
   group: { hidden: true },
+  // Set by the Clean shapes panel on the step.
+  choices: { hidden: true },
   tolerance: { label: "Snap gap", help: "How close a remade part sits to its neighbours, as a share of the model's length.", lo: "tight", hi: "loose" },
   "regen-parts:resolution": { label: "Shape detail", help: "TRELLIS.2 shape resolution for each part." },
 

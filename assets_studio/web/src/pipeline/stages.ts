@@ -14,8 +14,8 @@ export interface Stage {
 
 const PLAN: { id: string; name: string; ids: string[] }[] = [
   { id: "picture", name: "Picture", ids: ["concept", "cutout"] },
-  { id: "shape", name: "Shape", ids: ["shape", "detail", "cleanup", "gamemesh", "parts", "regen"] },
-  { id: "surface", name: "Surface", ids: ["paint", "rebake", "repair", "normals"] },
+  { id: "shape", name: "Shape", ids: ["shape", "detail", "cleanup", "parts", "regen", "clean", "gamemesh"] },
+  { id: "surface", name: "Surface", ids: ["paint", "rebake", "repair", "normals", "reparts"] },
   { id: "motion", name: "Rig and motion", ids: ["rig", "animate", "animrig", "motionreader", "motionvideo", "motion", "textmotion", "mocap"] },
   { id: "godot", name: "Godot", ids: [] },
 ];

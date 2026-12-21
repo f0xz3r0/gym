@@ -847,3 +847,6 @@ main { flex: 1; }
 .views-image .thumb { width: 56px; height: 56px; }
 .views-image .thumb img { width: 56px; height: 56px; object-fit: contain; background: #e8e8ea; border-radius: 4px; }
 .views-preview img { max-width: 100%; max-height: 260px; border-radius: 6px; border: 1px solid var(--line, #ccc); }
+.clean-pieces { display: flex; flex-wrap: wrap; gap: 6px 12px; }
+.clean-pieces label { display: inline-flex; align-items: center; gap: 4px; font-size: 0.85em; }
+.clean-pieces label span { min-width: 1.6em; text-align: right; font-weight: 600; }
