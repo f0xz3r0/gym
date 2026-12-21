@@ -27,7 +27,8 @@ export interface Stats {
 
 const GiB = 2 ** 30;
 const WINDOW = 300; // seconds shown in the small charts
-const KEY = "assets-studio.performance-open";
+// v2: the 2026-12 redesign starts with the column closed (the summary pill in the top bar opens it)
+const KEY = "assets-studio.performance-open-v2";
 const gb = (bytes: number, digits = 1) => (bytes / GiB).toFixed(digits);
 
 export const stats = signal<Stats | null>(null);
@@ -40,7 +41,7 @@ function rememberedOpen(): boolean {
   } catch {
     // storage blocked: fall through to the default
   }
-  return window.matchMedia("(min-width: 900px)").matches;
+  return false;
 }
 export const perfOpen = signal(rememberedOpen());
 export function setPerfOpen(open: boolean) {

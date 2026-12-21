@@ -65,28 +65,32 @@ await shot(page, "04-asset-page-full", true);
 
 const hash = await page.evaluate(() => location.hash);
 // Preview a different result: the page must stay where it is.
+await page.locator('.rail-step[data-step="cutout"]').click();
 const thumbs = page.locator(".result");
-check((await thumbs.count()) >= 5, `results shown (${await thumbs.count()})`);
+check((await thumbs.count()) >= 1, `results shown (${await thumbs.count()})`);
 await page.locator("#step-cutout .result").first().click();
 await page.waitForTimeout(800);
 check((await page.evaluate(() => location.hash)) === hash, "clicking a result does not navigate");
 await shot(page, "05-preview-cutout");
 
-await page.locator("#step-gamemesh button", { hasText: "Settings" }).click();
+// one step at a time, settings open (2026-12 redesign)
+await page.locator('.rail-step[data-step="gamemesh"]').click();
 await page.waitForSelector("#step-gamemesh .settings");
 check((await page.evaluate(() => location.hash)) === hash, "opening settings does not navigate");
 await page.locator("#step-gamemesh").screenshot({ path: join(screens, "06-settings.png") });
-await page.locator("#step-gamemesh button", { hasText: "Hide settings" }).click();
+check((await page.locator("#step-gamemesh button", { hasText: "Hide settings" }).count()) === 0, "settings are always shown, no toggle");
 
-await page.locator(".stepper-item", { hasText: "Godot" }).click();
+await page.locator('.rail-step[data-step="godot"]').click();
 await page.waitForTimeout(1200);
-check((await page.evaluate(() => location.hash)) === hash, "stepper scrolls without navigating");
+check((await page.evaluate(() => location.hash)) === hash, "the rail opens a step without navigating");
 await page.locator("#step-godot").screenshot({ path: join(screens, "07-godot.png") });
 const options = await page.locator("#step-godot select option").allTextContents();
 check(options.length >= 3, `Godot projects listed (${options.length})`);
 
-// The optional Extra detail step shows "Skip" when it is on and "Include this step" when it is off (B22).
-await page.locator("#step-detail button", { hasText: /^(Skip|Include this step)$/ }).waitFor();
+// The optional Extra detail step shows "Leave out" when it is on and "Include this step" when it is off (B22).
+await page.locator('.rail-step[data-step="detail"]').click();
+await page.locator("#step-detail button", { hasText: /^(Leave out|Include this step)$/ }).waitFor();
+await page.locator('.rail-step[data-step="paint"]').click();
 await page.locator("#step-paint button", { hasText: "Use my own" }).count().then((n) => check(n === 0, "paint step offers no upload"));
 
 await page.goto(`${base}/#/queue`);

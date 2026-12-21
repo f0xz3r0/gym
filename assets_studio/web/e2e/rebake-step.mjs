@@ -19,6 +19,8 @@ const page = await browser.newPage({ viewport: { width: 1440, height: 1100 } });
 const problems = [];
 page.on("pageerror", (error) => problems.push(`page: ${error.message}`));
 await page.goto(`${base}/#/a/${assetId}`);
+// one step at a time (2026-12 redesign): open it from the rail first
+await page.locator(`.rail-step[data-step="${stepId}"]`).click();
 const step = page.locator(`#step-${stepId}`);
 await step.waitFor({ timeout: 30000 });
 const include = step.locator("button", { hasText: "Include this step" });

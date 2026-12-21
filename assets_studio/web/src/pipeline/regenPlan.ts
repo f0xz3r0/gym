@@ -12,6 +12,7 @@ export interface RegenGroup {
   mirror?: boolean;
   twin?: number[];
   both_sides?: boolean;
+  round?: boolean;
   fit?: "auto" | "uniform" | "box";
   turn?: [number, number, number] | null;
   flip?: boolean;

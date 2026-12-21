@@ -1,6 +1,10 @@
 // The studio UI (v2): scene plans, game assets from idea to Godot, the library of everything made, the queue, the models and
 // the tools (Blender builder, video frames). Served at "/".
+import "@fontsource-variable/bricolage-grotesque/index.css";
+import "@fontsource/atkinson-hyperlegible/400.css";
+import "@fontsource/atkinson-hyperlegible/700.css";
 import "./style.css";
+import "./redesign.css";
 
 import { signal } from "@preact/signals";
 import { render } from "preact";
@@ -86,14 +90,23 @@ function TopBar() {
           <Dot state={overallState()} /> Models
         </a>
       </nav>
-      <PerfSummary />
+      <details class="menu" onToggle={(event) => {
+        // close when a tool is picked
+        const menu = event.currentTarget;
+        if (menu.open) menu.querySelectorAll("a").forEach((link) => link.addEventListener("click", () => menu.removeAttribute("open"), { once: true }));
+      }}>
+        <summary class={`nav-like${current.page === "frames" || current.page === "builder" ? " active" : ""}`}>Tools</summary>
+        <div class="menu-list left">
+          <a class="menu-item" href="#/frames">
+            Video frames<small>Save any frame of a video as an image</small>
+          </a>
+          <a class="menu-item" href="#/builder">
+            Build in Blender<small>Build a prop procedurally in Blender</small>
+          </a>
+        </div>
+      </details>
       <span class="spacer" />
-      <a class="ghost-link" href="#/frames" title="Save any frame of a video as an image">
-        Video frames
-      </a>
-      <a class="ghost-link" href="#/builder" title="Build a prop procedurally in Blender">
-        Build in Blender
-      </a>
+      <PerfSummary />
     </header>
   );
 }

@@ -2,9 +2,10 @@
 // buttons that start work right here.
 import { useEffect, useState } from "preact/hooks";
 
-import { api, type Asset } from "../api/client";
+import { api, type Asset, type Server } from "../api/client";
 import { putAsset } from "../state/store";
-import { ParamsForm, type Texts } from "../components/ParamsForm";
+import { countFields, ParamsForm, type Texts } from "../components/ParamsForm";
+import { explain } from "./explain";
 import type { GameAsset } from "./api";
 import { RealSizeFields } from "./GodotCard";
 import { Picker } from "./Picker";
@@ -88,7 +89,6 @@ export function StepCard({
   const current = picked(world, step);
   const options = candidates(effective(world, step), world.servers);
   const choice = chosen(world, step);
-  const [settings, setSettings] = useState(false);
   const [texts, setTexts] = useState<Texts>({});
   const [adding, setAdding] = useState(false);
   const [variations, setVariations] = useState(1);
@@ -104,10 +104,12 @@ export function StepCard({
         <header class="step-head">
           <span class="step-number">{number}</span>
           <div class="step-title">
-            <h3>{step.title}</h3>
-            <p class="muted">{step.blurb}</p>
+            <h3>{step.title} <span class="chip">Optional, not included</span></h3>
+            <p class="step-lead">{step.blurb}</p>
+            <p class="muted small">This step is not part of this asset's plan yet. Include it to run it, try its models
+              and change its settings.</p>
           </div>
-          <button class="button small" onClick={() => void act(() => setIncluded(doc, step, true))}>
+          <button class="button primary" onClick={() => void act(() => setIncluded(doc, step, true))}>
             Include this step
           </button>
         </header>
@@ -153,24 +155,158 @@ export function StepCard({
               <StatusChip status={state} />
             )}
           </h3>
-          <p class="muted">{step.blurb}</p>
+          <p class="step-lead">{step.blurb}</p>
+          <p class="step-facts">
+            {Object.values(sources(world, step)).some(Boolean) && (
+              <span>Starts from: <b>{Object.values(sources(world, step)).flatMap((source) => (source ? [source.title] : [])).join(", ")}</b></span>
+            )}
+            {step.userInput && <span>Starts from: <b>{step.userInput.label.toLowerCase()}</b></span>}
+            <span>Makes: <b>{MAKES[step.produces]}</b></span>
+            <span>Takes: <b>{step.typical}</b></span>
+          </p>
         </div>
         {step.optional && (
           <button
             class="button small ghost"
-            title="Leave this step out of the pipeline"
+            title="Leave this optional step out of this asset's plan (you can include it again)"
             onClick={() => void act(() => setIncluded(doc, step, false))}
           >
-            Skip
+            Leave out
           </button>
         )}
       </header>
 
       {step.id === "concept" && <ConceptPrompt doc={doc} />}
       {step.userInput && <UserInput doc={doc} step={step} />}
+      {options.length > 1 && choice && (
+        <ModelCards
+          options={options}
+          current={choice.server.id}
+          onPick={(id) => void act(() => setServer(doc, step, id))}
+        />
+      )}
+
       {step.id === "regen" && <RegenPanel doc={doc} step={step} />}
       {step.id === "shape" && <ShapeViews doc={doc} step={step} />}
 
+
+      {choice && (choice.server.state === "unavailable" || choice.server.state === "error") && state !== "done" && (
+        <p class="muted small">
+          {choice.server.title} is not running right now. Jobs you start wait until it is (start it with Assets Studio.vbs).
+        </p>
+      )}
+
+      {choice && (
+        <Settings
+          step={step}
+          server={choice.server.id}
+          modelTitle={modelName(choice.server.title)}
+          values={paramsFor(world, step, choice.task)}
+          schema={choice.task.params_schema}
+          texts={texts}
+          onChange={(values, nextTexts) => {
+            setTexts(nextTexts);
+            void act(() => setParams(doc, step, values));
+          }}
+          onReset={() => {
+            setTexts({});
+            void act(() => setParams(doc, step, {}));
+          }}
+          sourcesText={Object.entries(sources(world, step))
+            .map(([role, source]) => `${role} ← ${source?.title ?? "nothing"}`)
+            .join(" · ")}
+        />
+      )}
+
+      {running.map((job) => (
+        <div class="job-line" key={job.id}>
+          <JobProgress job={job} typical={step.typical} />
+          <button class="button small ghost" onClick={() => void act(() => cancelJob(job))}>
+            Cancel
+          </button>
+        </div>
+      ))}
+
+      {state === "stale" && (
+        <p class="note warn">
+          This result was made from an older version of an earlier step. Run it again to bring it up to date, or keep it as it is.
+        </p>
+      )}
+      {failedJob && running.length === 0 && (
+        <div class="note error">
+          <b>Last run failed.</b> {failedJob.error_message ?? "No details were given."}
+          <div class="note-actions">
+            <button class="button small" onClick={() => void act(() => retryJob(doc, step, failedJob))}>
+              Try again
+            </button>
+          </div>
+        </div>
+      )}
+      {state === "skipped" && (
+        <p class="note">
+          Not needed: <b>{importAnchor(world)?.title}</b> already has a model you brought in, so this step is passed over.
+          You can still run it by hand.
+        </p>
+      )}
+      {state === "blocked" && (
+        <p class="note">
+          {missing ? <>Needs a result from <b>{missing.title}</b> first.</> : "Turn on an earlier step that this one can build from."}
+        </p>
+      )}
+      {state === "nomodel" && (
+        <p class="note warn">
+          The model for this step is not set up. See OWNER-GUIDE.md, section 3.
+        </p>
+      )}
+
+      <footer class="step-actions">
+        <button
+          class="button primary"
+          disabled={starting || state === "blocked" || state === "nomodel" || (state === "running" && step.id !== "concept")}
+          title={state === "running" && step.id !== "concept" ? "Already running" : undefined}
+          onClick={() => void run()}
+        >
+          {starting
+            ? "Starting…"
+            : step.id === "concept" && conceptAsIs(doc)
+              ? "Use my picture"
+              : list.length || jobs.length
+                ? `Run ${step.title} again`
+                : `Run ${step.title}`}
+        </button>
+        {step.id === "concept" && (
+          <label class="inline">
+            <select value={variations} onChange={(event) => setVariations(Number(event.currentTarget.value))}>
+              {[1, 2, 3, 4].map((value) => (
+                <option key={value} value={value}>
+                  {value === 1 ? "1 image" : `${value} images`}
+                </option>
+              ))}
+            </select>
+          </label>
+        )}
+        {choice && options.length <= 1 && (
+          <span class="inline muted model-name">
+            <Dot state={choice.server.state} /> {modelName(choice.server.title)}
+          </span>
+        )}
+        <span class="spacer" />
+        {list.length > 1 && !selecting && (
+          <button class="button small ghost" title="Choose results to delete" onClick={() => setSelecting(true)}>
+            Delete results…
+          </button>
+        )}
+        {(step.produces === "image" || step.produces === "mesh") && (
+          <button class="button small ghost" title={step.produces === "mesh"
+              ? "Use a model made outside the pipeline (.glb, .gltf, .fbx, .obj or .blend; from the Library or a file). " +
+                "Earlier steps without a result are then passed over."
+              : undefined} onClick={() => setAdding(true)}>
+            Use my own file…
+          </button>
+        )}
+      </footer>
+
+      {list.length > 0 && <h4 class="results-head">Results <span class="muted small">(click one to see it; the ringed one goes on to the next step)</span></h4>}
       {list.length > 0 && (
         <div class="results" role="list" aria-label={`${step.title} results`}>
           {list.map(({ asset }) => {
@@ -244,142 +380,6 @@ export function StepCard({
         </div>
       )}
 
-      {running.map((job) => (
-        <div class="job-line" key={job.id}>
-          <JobProgress job={job} typical={step.typical} />
-          <button class="button small ghost" onClick={() => void act(() => cancelJob(job))}>
-            Cancel
-          </button>
-        </div>
-      ))}
-
-      {state === "stale" && (
-        <p class="note warn">
-          This result was made from an older version of an earlier step. Run it again to bring it up to date, or keep it as it is.
-        </p>
-      )}
-      {failedJob && running.length === 0 && (
-        <div class="note error">
-          <b>Last run failed.</b> {failedJob.error_message ?? "No details were given."}
-          <div class="note-actions">
-            <button class="button small" onClick={() => void act(() => retryJob(doc, step, failedJob))}>
-              Try again
-            </button>
-          </div>
-        </div>
-      )}
-      {state === "skipped" && (
-        <p class="note">
-          Not needed: <b>{importAnchor(world)?.title}</b> already has a model you brought in, so this step is passed over.
-          You can still run it by hand.
-        </p>
-      )}
-      {state === "blocked" && (
-        <p class="note">
-          {missing ? <>Needs a result from <b>{missing.title}</b> first.</> : "Turn on an earlier step that this one can build from."}
-        </p>
-      )}
-      {state === "nomodel" && (
-        <p class="note warn">
-          The model for this step is not set up. See OWNER-GUIDE.md, section 3.
-        </p>
-      )}
-
-      <footer class="step-actions">
-        <button
-          class={`button ${state === "ready" || state === "failed" || state === "stale" ? "primary" : ""}`}
-          disabled={starting || state === "blocked" || state === "nomodel" || (state === "running" && step.id !== "concept")}
-          title={state === "running" && step.id !== "concept" ? "Already running" : undefined}
-          onClick={() => void run()}
-        >
-          {starting
-            ? "Starting…"
-            : step.id === "concept" && conceptAsIs(doc)
-              ? "Use my picture"
-              : list.length || jobs.length
-                ? "Run again"
-                : "Run"}
-        </button>
-        {step.id === "concept" && (
-          <label class="inline">
-            <select value={variations} onChange={(event) => setVariations(Number(event.currentTarget.value))}>
-              {[1, 2, 3, 4].map((value) => (
-                <option key={value} value={value}>
-                  {value === 1 ? "1 image" : `${value} images`}
-                </option>
-              ))}
-            </select>
-          </label>
-        )}
-        {options.length > 1 && choice ? (
-          <label class="inline model-select">
-            <Dot state={choice.server.state} />
-            <select
-              value={choice.server.id}
-              onChange={(event) => void act(() => setServer(doc, step, event.currentTarget.value))}
-            >
-              {options.map(({ server }, index) => (
-                <option key={server.id} value={server.id}>
-                  {server.title}
-                  {index === 0 && !/recommended/i.test(server.title) ? " (recommended)" : ""}
-                </option>
-              ))}
-            </select>
-          </label>
-        ) : (
-          choice && (
-            <span class="inline muted model-name">
-              <Dot state={choice.server.state} /> {choice.server.title}
-            </span>
-          )
-        )}
-        <span class="spacer" />
-        {list.length > 1 && !selecting && (
-          <button class="button small ghost" title="Choose results to delete" onClick={() => setSelecting(true)}>
-            Select…
-          </button>
-        )}
-        {(step.produces === "image" || step.produces === "mesh") && (
-          <button class="button small ghost" title={step.produces === "mesh"
-              ? "Use a model made outside the pipeline (.glb, .gltf, .fbx, .obj or .blend; from the Library or a file). " +
-                "Earlier steps without a result are then passed over."
-              : undefined} onClick={() => setAdding(true)}>
-            Use my own…
-          </button>
-        )}
-        {choice && (
-          <button class="button small ghost" aria-expanded={settings} onClick={() => setSettings(!settings)}>
-            {settings ? "Hide settings" : "Settings"}
-          </button>
-        )}
-      </footer>
-
-      {choice && (choice.server.state === "unavailable" || choice.server.state === "error") && state !== "done" && (
-        <p class="muted small">
-          {choice.server.title} is not running right now. Jobs you start wait until it is (start it with Assets Studio.vbs).
-        </p>
-      )}
-
-      {settings && choice && (
-        <Settings
-          step={step}
-          values={paramsFor(world, step, choice.task)}
-          schema={choice.task.params_schema}
-          texts={texts}
-          onChange={(values, nextTexts) => {
-            setTexts(nextTexts);
-            void act(() => setParams(doc, step, values));
-          }}
-          onReset={() => {
-            setTexts({});
-            void act(() => setParams(doc, step, {}));
-          }}
-          sourcesText={Object.entries(sources(world, step))
-            .map(([role, source]) => `${role} ← ${source?.title ?? "nothing"}`)
-            .join(" · ")}
-        />
-      )}
-
       {adding && (
         <Picker
           kind={step.produces}
@@ -398,6 +398,8 @@ export function StepCard({
 
 function Settings({
   step,
+  server,
+  modelTitle,
   schema,
   values,
   texts,
@@ -406,6 +408,8 @@ function Settings({
   sourcesText,
 }: {
   step: StepDef;
+  server: string;
+  modelTitle: string;
   schema: Record<string, unknown>;
   values: Record<string, unknown>;
   texts: Texts;
@@ -413,20 +417,95 @@ function Settings({
   onReset: () => void;
   sourcesText: string;
 }) {
+  const [more, setMore] = useState(false);
+  const info = (name: string) => explain(server, name);
+  const front = countFields(schema, values, true, info);
+  const rest = countFields(schema, values, false, info);
   return (
     <div class="settings">
-      <div class="settings-grid">
-        <ParamsForm schema={schema} values={values} texts={texts} primary={true} onChange={onChange} />
-        <ParamsForm schema={schema} values={values} texts={texts} primary={false} onChange={onChange} />
-      </div>
-      <div class="settings-foot">
-        {sourcesText && <span class="muted">Uses: {sourcesText}</span>}
+      <div class="settings-head">
+        <h4>Settings for {modelTitle}</h4>
+        <span class="muted small">The recommended values are set. Change one only to test something.</span>
         <span class="spacer" />
-        <button class="button small ghost" onClick={onReset}>
+        <button class="button small" onClick={onReset}>
           Reset to recommended
         </button>
       </div>
+      {front + rest === 0 && <p class="muted">This model has no settings to change. Press Run.</p>}
+      <div class="settings-list">
+        <ParamsForm schema={schema} values={values} texts={texts} primary={true} onChange={onChange} explain={info} />
+        {more && (
+          <ParamsForm schema={schema} values={values} texts={texts} primary={false} onChange={onChange} explain={info} />
+        )}
+      </div>
+      {rest > 0 && (
+        <button class="button small more-toggle" aria-expanded={more} onClick={() => setMore(!more)}>
+          {more ? "Fewer settings" : `More settings (${rest})`}
+        </button>
+      )}
+      {sourcesText && <p class="muted small">Uses: {sourcesText}</p>}
       {step.heavy && <p class="muted small">Heavy step: it waits for other heavy steps to finish, so memory never runs out.</p>}
+    </div>
+  );
+}
+
+const MAKES: Record<StepDef["produces"], string> = { image: "a picture", mesh: "a 3D model", video: "a video" };
+
+/** "TRELLIS.2 · recommended textured shapes" -> "TRELLIS.2". */
+export function modelName(title: string) {
+  return title.split(" · ")[0] ?? title;
+}
+
+function modelTag(title: string, index: number) {
+  const text = title.toLowerCase();
+  if (index === 0 || /recommended/.test(text)) return { label: "Recommended", tone: "good" };
+  if (/fast/.test(text)) return { label: "Fast", tone: "info" };
+  if (/trial/.test(text)) return { label: "Trial", tone: "warn" };
+  return { label: "Alternative", tone: "plain" };
+}
+
+/** The models a step can use, as cards: each is a different AI, so the choice is laid out, not hidden in a list. */
+function ModelCards({
+  options,
+  current,
+  onPick,
+}: {
+  options: { server: Server }[];
+  current: string;
+  onPick: (id: string) => void;
+}) {
+  return (
+    <div class="models">
+      <div class="models-head">
+        <h4>Which model</h4>
+        <span class="muted small">Each one is a different AI. Every run is kept, so you can try several and compare.</span>
+      </div>
+      <div class="model-grid" role="radiogroup" aria-label="Model">
+        {options.map(({ server }, index) => {
+          const [name, ...rest] = server.title.split(" · ");
+          const tag = modelTag(server.title, index);
+          const down = server.state === "unavailable" || server.state === "error";
+          const blurb = rest.join(" · ").replace(/\s*\((recommended|alternative)\)\s*/i, " ").trim();
+          return (
+            <button
+              key={server.id}
+              type="button"
+              role="radio"
+              aria-checked={server.id === current}
+              class={`model-card${server.id === current ? " on" : ""}`}
+              onClick={() => onPick(server.id)}
+            >
+              <span class="model-top">
+                <Dot state={server.state} />
+                <b>{name}</b>
+                <span class={`model-tag tone-${tag.tone}`}>{tag.label}</span>
+              </span>
+              {blurb && <span class="model-blurb">{blurb.charAt(0).toUpperCase() + blurb.slice(1)}</span>}
+              {down && <span class="model-down">Not running now: a job waits until it starts</span>}
+            </button>
+          );
+        })}
+      </div>
     </div>
   );
 }

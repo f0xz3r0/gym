@@ -321,6 +321,17 @@ export function RegenPanel({ doc, step }: { doc: GameAsset; step: StepDef }) {
                   Also on the other side (mirrored)
                 </label>
               )}
+              <label
+                class="inline"
+                title="Wheels: rebuild the new part as a clean, exactly circular shape (its own profile and colours), instead of the wrinkled generated surface. Spokes and tread blocks are smoothed away."
+              >
+                <input
+                  type="checkbox"
+                  checked={Boolean(group.round)}
+                  onChange={(e) => edit(index, { round: e.currentTarget.checked })}
+                />{" "}
+                Make it round (clean wheel)
+              </label>
               <label title="Uniform keeps the part's own proportions; box stretches it to the piece's box">
                 Fit{" "}
                 <select value={group.fit ?? "auto"} onChange={(e) => edit(index, { fit: e.currentTarget.value as "auto" | "uniform" | "box" })}>

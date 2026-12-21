@@ -6,6 +6,7 @@ import { Thumb } from "./Preview";
 import { act, allJobIds, createDoc, docs, docsLoaded, ensureJobs, worldOf } from "./state";
 import { coverImage, finalResult, included, KINDS, status, STEPS } from "./steps";
 import { Modal, STATUS_TEXT } from "./ui";
+import { STAGES } from "./stages";
 
 export function Home() {
   const [creating, setCreating] = useState(false);
@@ -13,10 +14,17 @@ export function Home() {
   useEffect(() => ensureJobs(list.flatMap(allJobIds)), [list.length]);
   return (
     <div class="page">
-      <header class="page-head">
+      <header class="home-hero">
         <div>
-          <h1>Game assets</h1>
-          <p class="muted">Each asset goes from an idea to a game-ready model in Godot, one step at a time.</p>
+          <h1>From an idea to a model in Godot</h1>
+          <p>Every asset goes through five stages. Open one to see its next step, or start a new one.</p>
+          <div class="stage-chips">
+            {STAGES.map((stage, index) => (
+              <span key={stage.id} class="stage-chip" style={`--stage: ${stage.color}`}>
+                {index + 1} {stage.name}
+              </span>
+            ))}
+          </div>
         </div>
         <button class="button primary" onClick={() => setCreating(true)}>
           + New asset
@@ -97,6 +105,27 @@ export function MiniSteps({ doc }: { doc: GameAsset }) {
   );
 }
 
+/** One bar per stage, filled by the share of its included steps that are done. */
+export function StageBars({ doc }: { doc: GameAsset }) {
+  const world = worldOf(doc);
+  const sent = (doc.godot.exports ?? []).length > 0;
+  return (
+    <span class="stage-bars" aria-hidden="true">
+      {STAGES.map((stage) => {
+        const steps = stage.steps.filter((step) => included(doc, step));
+        const done = steps.filter((step) => status(world, step) === "done").length;
+        const share = stage.id === "godot" ? (sent ? 1 : 0) : steps.length ? done / steps.length : 0;
+        return (
+          <span key={stage.id} class="stage-bar" style={`--stage: ${stage.color}`}
+            title={stage.id === "godot" ? (sent ? "In Godot" : "Not sent yet") : `${stage.name}: ${done} of ${steps.length} done`}>
+            <span style={`width: ${share * 100}%`} />
+          </span>
+        );
+      })}
+    </span>
+  );
+}
+
 function Card({ doc }: { doc: GameAsset }) {
   const { line, running, failed } = assetProgress(doc);
   return (
@@ -106,8 +135,8 @@ function Card({ doc }: { doc: GameAsset }) {
       </span>
       <span class="card-body">
         <b>{doc.name}</b>
+        <StageBars doc={doc} />
         <span class={`card-line${running ? " live" : failed ? " bad" : ""}`}>{line}</span>
-        <MiniSteps doc={doc} />
       </span>
     </a>
   );
@@ -149,7 +178,8 @@ function NewAsset({ onClose }: { onClose: () => void }) {
         ))}
       </fieldset>
       <p class="muted small">
-        Characters and creatures also get a skeleton so they can be animated. You can change any step later.
+        Characters and creatures also get a skeleton so they can be animated. You can change any step later. Next you
+        write the detailed description: the concept picture is drawn from that, never from the name alone.
       </p>
       <label class="field">
         <span>Idea (optional)</span>

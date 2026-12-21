@@ -4,7 +4,7 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 
 import { effective, STEPS } from "../src/pipeline/steps";
-import { keptViews, shapeChoice, shapeParams, choiceProblem } from "../src/pipeline/views";
+import { keptViews, shapeChoice, shapeParams, choiceProblem, type View } from "../src/pipeline/views";
 import { doc, world } from "./fixtures";
 
 const shape = STEPS.find((step) => step.id === "shape")!;
@@ -24,15 +24,25 @@ test("the turnaround names the object; characters keep 3b's prompt", () => {
 
 test("shape params round trip and two labelled views are enough", () => {
   const choice = { images: [{ asset: "a1", view: "front" as const }, { asset: "a2", view: "left" as const }],
-    angles: "mine" as const, drop: ["back" as const], sheet_model: "klein" as const, sheet_seed: 8 };
+    angles: "mine" as const, drop: ["back" as const], sheet_model: "klein" as const, sheet_seed: 8,
+    split: { image: "", layout: "auto" as const, order: ["front", "back", "left", "right"] as View[] } };
   const params = shapeParams(choice);
   assert.deepEqual(params, { angles: "mine", views: '{"front":"a1","left":"a2"}', drop: "back", sheet_model: "klein",
-    sheet_seed: 8 });
+    sheet_seed: 8, split_image: "", split_layout: "auto", split_order: "front,back,left,right" });
   assert.deepEqual(shapeChoice(params), choice);
   assert.equal(choiceProblem(choice), null);
   assert.match(choiceProblem({ ...choice, images: [choice.images[0]!] }) ?? "", /two or more/);
   assert.match(choiceProblem({ ...choice, images: [choice.images[0]!, { asset: "a3", view: null }] }) ?? "", /which view/);
   assert.equal(shapeChoice({}).sheet_model, "qwen"); // the old default (3b) when nothing is set
+});
+
+test("one picture with several views: needs the picture and two distinct named views", () => {
+  const split = { image: "s1", layout: "grid" as const, order: ["front", "", "left", ""] as (View | "")[] };
+  const choice = { images: [], angles: "split" as const, drop: [], sheet_model: "klein" as const, sheet_seed: 1, split };
+  assert.equal(choiceProblem(choice), null);
+  assert.deepEqual(shapeChoice(shapeParams(choice)).split, split);
+  assert.match(choiceProblem({ ...choice, split: { ...split, image: "" } }) ?? "", /Pick the picture/);
+  assert.match(choiceProblem({ ...choice, split: { ...split, order: ["front", "front", "", ""] } }) ?? "", /same view/);
 });
 
 test("the owner's drops win over the automatic ones", () => {

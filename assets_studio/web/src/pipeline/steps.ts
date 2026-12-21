@@ -93,13 +93,14 @@ export const STEPS: StepDef[] = [
     title: "3D shape",
     blurb: "Builds the 3D shape from the cut-out picture (no colours yet).",
     task: "image-to-3d",
-    servers: ["trellis2-shape", "hunyuan3d21", "pixal3d", "pixal3d-views", "triposg"],
+    servers: ["trellis2-shape", "hunyuan3d21", "pixal3d", "pixal3d-views", "triposg", "spellcast3d"],
     optional: false,
     defaultOn: always,
     produces: "mesh",
     from: { image: ["cutout", "concept"] },
     // Pixal3D Views only (other models do not know "subject"): the turnaround prompt names the object; characters
     // and creatures keep 3b's character prompt
+    // Spellcast3D (owner 2026-12-20) also cleans the mesh and bakes its maps: Game-ready mesh and Paint can be skipped
     paramsFrom: (doc) => ({ subject: doc.kind === "character" || doc.kind === "creature" ? "character" : doc.name }),
     typical: "about 2 min",
     heavy: true,
@@ -109,7 +110,8 @@ export const STEPS: StepDef[] = [
     title: "Extra detail",
     blurb: "Rebuilds the surface finer with Hi3D. Worth it for hero assets; skip for quick props.",
     task: "3d-refine",
-    servers: ["hi3d"],
+    // Spellcast3D (owner 2026-12-20): Direct3D-V3 refine by the picture, 1024 grid only; Hi3D stays the default
+    servers: ["hi3d", "spellcast3d"],
     optional: true,
     defaultOn: never,
     produces: "mesh",
@@ -622,13 +624,23 @@ export function sources(world: World, step: StepDef): Record<string, StepDef | u
   );
 }
 
+/** Pixal3D Views building from the owner's own pictures (one per view, or one picture with all the views): the
+ * cut-out is not used, so the step does not wait for it (2026-12-21). */
+function ownViewsOnly(world: World, step: StepDef): boolean {
+  if (chosen(world, step)?.server.id !== "pixal3d-views") return false;
+  const angles = stepState(world.doc, step.id).params?.angles;
+  return angles === "mine" || angles === "split";
+}
+
 /** The input assets for running a step now, or the step still missing one. */
 export function inputsNow(
   world: World,
   step: StepDef,
 ): { inputs: Record<string, string> } | { missing: StepDef | null } {
   const inputs: Record<string, string> = {};
+  const ownViews = ownViewsOnly(world, step);
   for (const [role, source] of Object.entries(sources(world, step))) {
+    if (ownViews && role === "image") continue;
     if (!source) return { missing: null };
     const result = picked(world, source);
     if (!result) return { missing: source };

@@ -7,7 +7,7 @@ import { jobs as allJobs } from "../state/store";
 import type { Status } from "./steps";
 
 export const STATUS_TEXT: Record<Status, string> = {
-  off: "Skipped",
+  off: "Not included (optional)",
   skipped: "Not needed (imported later)",
   running: "Working",
   failed: "Failed",
