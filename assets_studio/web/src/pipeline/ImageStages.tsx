@@ -15,6 +15,7 @@ import { inputsNow, PENDING, type StepDef } from "./steps";
 import { JobProgress } from "./ui";
 import {
   ALL_VIEWS,
+  angleNote,
   CHOICES,
   copyTargets,
   fileUrl,
@@ -89,6 +90,13 @@ export function ViewsStep({ doc, step }: { doc: GameAsset; step: StepDef }) {
   const jobs = jobsOf(doc, step, doc.steps[step.id]?.jobs);
   const running = jobs.find((job) => PENDING.has(job.status));
   const { stages, setStages } = useStages(doc.id, jobsKey(jobs));
+  const checkAngles = params.check_angles !== false;
+  useEffect(() => {   // what the job is doing now ("Drawing the back-left view (try 1 of 3)")
+    if (!running) return;
+    const timer = setInterval(() => void stagesApi.get(doc.id).then(setStages).catch(() => undefined), 3000);
+    return () => clearInterval(timer);
+  }, [doc.id, running?.id]);
+  const doing = running ? stages?.progress : null;
   const views = stages?.views.views ?? [];
   const [choosing, setChoosing] = useState<"mine" | "split" | null>(null);
   const now = inputsNow(world, step);
@@ -151,10 +159,20 @@ export function ViewsStep({ doc, step }: { doc: GameAsset; step: StepDef }) {
           </div>
           <label class="check stage-check">
             <input type="checkbox" checked={quarter} onChange={(e) => set({ quarter_turns: e.currentTarget.checked })} />
-            Add quarter turns <span class="muted small">front-left, front-right, back-left and back-right too (about 5 min in all)</span>
+            Add quarter turns <span class="muted small">front-left, front-right, back-left and back-right too (about 9 min in all)</span>
           </label>
         </>
       )}
+
+      <label class="check stage-check">
+        <input type="checkbox" checked={checkAngles} onChange={(e) => set({ check_angles: e.currentTarget.checked })} />
+        Check the angles{" "}
+        <span class="muted small">
+          {source === "sheet"
+            ? "measures which way each view faces and draws a wrong one again (up to 3 tries)"
+            : "measures which way each picture faces and tells you when one is not the view you named it (about 2 min)"}
+        </span>
+      </label>
 
       {source === "mine" && (
         <div class="pf-field">
@@ -194,7 +212,12 @@ export function ViewsStep({ doc, step }: { doc: GameAsset; step: StepDef }) {
           onClick={() => generate()}>
           {viewsButton(source, quarter, views.length > 0)}
         </button>
-        {running && <JobProgress job={running} typical={model === "qwen" ? "about 8 min" : quarter ? "about 5 min" : "about 2 min"} />}
+        {running && <JobProgress job={running} typical={model === "qwen" ? "about 8 min" : quarter ? "about 7 min" : checkAngles ? "about 4 min" : "about 2 min"} />}
+        {doing && (
+          <span class="stage-doing small" role="status">
+            <progress max={1} value={doing.share} aria-label="Views done so far" /> {doing.text}
+          </span>
+        )}
         {!running && problem && <span class="muted small">{problem}</span>}
         {!running && !problem && !views.length && <span class="muted small">A new random seed every time.</span>}
       </div>
@@ -218,6 +241,7 @@ export function ViewsStep({ doc, step }: { doc: GameAsset; step: StepDef }) {
                   {VIEW_LABEL[view.view]}
                   {view.redrawn && <span class="muted small"> · parts redrawn</span>}
                 </span>
+                <AngleLine view={view} />
                 {source === "sheet" && hasCutout && (
                   <button class="button small ghost" disabled={Boolean(running)} onClick={() => generate(view.view)}
                     title="Draw only this view again, with a new random seed">
@@ -256,6 +280,13 @@ export function ViewsStep({ doc, step }: { doc: GameAsset; step: StepDef }) {
     const free = SHOW_ORDER.find((v) => !(v in mine)) ?? "front";
     set({ views: JSON.stringify({ ...mine, [free]: id }) });
   }
+}
+
+/** A view's measured angle under its tile, or a warning when it does not face the way it is named. */
+function AngleLine({ view }: { view: ViewFile }) {
+  const note = angleNote(view);
+  if (!note) return null;
+  return <span class={`stage-angle small${note.bad ? " bad" : " muted"}`} title={note.title}>{note.bad ? "⚠ " : ""}{note.text}</span>;
 }
 
 function parseMine(value: unknown): Record<string, string> {
@@ -486,7 +517,7 @@ export function PartsStep({ doc, step }: { doc: GameAsset; step: StepDef }) {
   return (
     <div class="stage-panel parts-step">
       <ol class="parts-how">
-        <li class={marked ? "done" : "now"}>Click on a part of the {VIEW_LABEL[source].toLowerCase()} view. A few clicks per part; shift-click or right-click where it is <i>not</i>.</li>
+        <li class={marked ? "done" : "now"}><span>Click on a part of the {VIEW_LABEL[source].toLowerCase()} view. A few clicks per part; shift-click or right-click where it is <i>not</i>.</span></li>
         <li class={toCarry || !marked ? (marked ? "now" : "") : "done"}>Find the parts on the other views, and fix any view by clicking on it.</li>
         <li class={picked.length ? "now" : ""}>Choose what happens to each part, then redraw the picked ones.</li>
       </ol>
@@ -506,7 +537,7 @@ export function PartsStep({ doc, step }: { doc: GameAsset; step: StepDef }) {
           <p class="marker-status small" aria-live="polite">
             {busy ?? (shown === source
               ? activePart ? <>Marking <b style={{ color: activePart.color }}>{activePart.name}</b> on the {VIEW_LABEL[source].toLowerCase()} view. Click again on a dot to remove it.</> : "Click on the picture to start the first part."
-              : activePart ? <>Fixing <b style={{ color: activePart.color }}>{activePart.name}</b> on the {VIEW_LABEL[shown!].toLowerCase()} view: your clicks replace the found outline.</> : "Pick a part to fix on this view.")}
+              : activePart ? <>Fixing <b style={{ color: activePart.color }}>{activePart.name}</b> on the {VIEW_LABEL[shown!].toLowerCase()} view: {activePart.files?.[shown!]?.mask ? "your clicks replace the found outline." : activePart.outlines[shown!] === "hidden" ? "it can't be seen from here. If you do see it, click on it." : "it was not found here. Click on it to add it."}</> : "Pick a part to fix on this view.")}
           </p>
           <div class="marker-strip" role="tablist" aria-label="Views">
             {views.map((v) => (
@@ -625,16 +656,19 @@ function ViewThumb({ doc, view, parts, active, source, on, onPick, redraw }: {
     if (canvas.current && size) drawOutlines(canvas.current, doc.id, parts, view.view, active?.key ?? null, size[0], size[1], redraw, false);
   });
   const word = active ? outlineWord(active, view.view, source) : "";
-  const guessed = active && view.view !== source && word === "found" && active.outlines[view.view] === "carried";
+  const state = active && view.view !== source ? active.outlines[view.view] : undefined;
+  const check = active?.checks?.[view.view];
+  const why = check && (state === "unsure" || state === "placed" || state === "carried")
+    ? `${check.reason}${check.confidence ? ` (${Math.round(check.confidence * 100)} % sure)` : ""}` : "";
   return (
     <button type="button" role="tab" aria-selected={on} class={`marker-thumb${on ? " on" : ""}`} onClick={onPick}
-      title={view.view === source ? "The view you mark the parts on" : "Show this view to check or fix its outlines"}>
+      title={view.view === source ? "The view you mark the parts on" : why ? `${active!.name}: ${why}` : "Show this view to check or fix its outlines"}>
       <span class="marker-thumb-pic">
         <img src={fileUrl(doc.id, view.file, view.mtime)} alt="" onLoad={(e) => setSize([e.currentTarget.naturalWidth, e.currentTarget.naturalHeight])} />
         <canvas ref={canvas} aria-hidden="true" />
       </span>
       <span class="marker-thumb-name">{VIEW_LABEL[view.view]}</span>
-      {active && <span class={`marker-thumb-word${word.startsWith("not") ? " muted" : ""}`}>{guessed ? "found" : word}</span>}
+      {active && <span class={`marker-thumb-word${state === "unsure" ? " bad" : /^(not|can't)/.test(word) ? " muted" : ""}`}>{word}</span>}
     </button>
   );
 }

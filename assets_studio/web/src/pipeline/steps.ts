@@ -110,7 +110,7 @@ export const STEPS: StepDef[] = [
     produces: "image",
     from: { image: ["cutout"] },
     paramsFrom: (doc) => ({ asset_id: doc.id, subject: doc.kind === "character" || doc.kind === "creature" ? "character" : doc.name }),
-    typical: "about 2 min (with quarter turns about 5 min; Qwen-Image: about 8 min)",
+    typical: "about 4 min (with quarter turns about 9 min; Qwen-Image: longer)",
     heavy: true,
   },
   {

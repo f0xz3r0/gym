@@ -343,6 +343,10 @@ h1 { font-size: 32px; font-weight: 700; letter-spacing: -0.01em; }
   place-items: center; font-size: 13px; font-weight: 700; background: var(--stage, var(--accent)); color: var(--on-stage); }
 .stage-tile.off .stage-tick { background: var(--surface); border: 1.5px solid var(--border); }
 .stage-tile-name { font-weight: 700; }
+.stage-angle { line-height: 1.3; }
+.stage-angle.bad, .marker-thumb-word.bad { color: var(--warn); font-weight: 700; }
+.stage-doing { display: inline-flex; align-items: center; gap: 8px; }
+.stage-doing progress { width: 140px; accent-color: var(--stage, var(--accent)); }
 .split-choose { display: flex; gap: 14px; align-items: flex-start; flex-wrap: wrap; }
 .split-choose .thumb { width: 160px; height: 160px; }
 .split-order { display: flex; gap: 10px; flex-wrap: wrap; margin: 10px 0; }

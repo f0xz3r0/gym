@@ -1,7 +1,7 @@
 // Screenshots of the Picture stage's Views and Parts steps (2026-12-21). Usage:
 //   node e2e/image-stages-shot.mjs <studio url> <asset id> <step id: views|imgparts> <out.png> [clicks JSON]
 // actions JSON (optional), done before the shot: [x, y, "left"|"right"|"shift"] clicks the big picture at fractions
-// of its size; ["row", i, "name"|"choice"|"of"|"prompt", value] sets part row i; ["button", text] presses a button; ["redo", view label] presses that tile's Redo this view; ["gone", text] waits until text leaves the card; ["wait", ms].
+// of its size; ["row", i, "name"|"choice"|"of"|"prompt", value] sets part row i; ["button", text] presses a button; ["view", label] shows a view in the Parts step; ["redo", view label] presses that tile's Redo this view; ["gone", text] waits until text leaves the card; ["wait", ms].
 import { chromium } from "playwright-core";
 
 const [base, asset, step, out, clicks] = process.argv.slice(2);
@@ -16,6 +16,11 @@ if (clicks) {
   for (const action of JSON.parse(clicks)) {
     if (action[0] === "button") {
       await page.getByRole("button", { name: action[1], exact: false }).first().click();
+      await page.waitForTimeout(800);
+      continue;
+    }
+    if (action[0] === "view") {   // ["view", label]: that view's tab in the Parts step
+      await page.getByRole("tab", { name: action[1], exact: false }).first().click();
       await page.waitForTimeout(800);
       continue;
     }

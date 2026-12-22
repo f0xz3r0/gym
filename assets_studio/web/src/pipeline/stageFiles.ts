@@ -21,6 +21,20 @@ export const VIEW_LABEL: Record<ViewName, string> = {
   "back-right": "Back-right",
 };
 
+/** Which way a view faces, measured against a quick 3D model of the object (image_stages.angle_check). */
+export interface ViewAngle {
+  /** ok | off (faces another way) | unsure (could not be told) | unchecked (not measured) */
+  state: "ok" | "off" | "unsure" | "unchecked";
+  /** degrees round from the front, by the left side: front 0, left 90, back 180, right 270 */
+  angle: number | null;
+  /** the single best turn; differs from angle only where the view's own name fits the picture just as well */
+  best?: number | null;
+  want: number;
+  off: number | null;
+  /** the view it does show, when it is another one */
+  looks_like: ViewName | null;
+}
+
 export interface ViewFile {
   view: ViewName;
   file: string;
@@ -30,6 +44,11 @@ export interface ViewFile {
   source?: string;
   model?: string;
   seed?: number;
+  angle?: ViewAngle;
+  /** how many times it was drawn from its angle guide */
+  tries?: number;
+  /** the name it was drawn as, when it turned out to be this view */
+  filed_from?: ViewName;
 }
 
 export type Choice = "keep" | "redraw" | "same" | "mirror";
@@ -46,8 +65,10 @@ export interface Part {
   /** what to change, for "Redraw it" */
   prompt: string;
   points: Partial<Record<ViewName, Point[]>>;
-  /** per view: marked | carried | fixed | none */
+  /** per view: marked | carried | placed | fixed | hidden | unsure (none: before 2026-12-22) */
   outlines: Partial<Record<ViewName, string>>;
+  /** per view: how sure a found outline is (0 to 1) and why */
+  checks?: Partial<Record<ViewName, { confidence: number; reason: string }>>;
   seed?: number | null;
   /** renamed on the page: the key it had, so its folder moves (image_stages.save_parts) */
   was?: string;
@@ -65,6 +86,8 @@ export interface Stages {
   folder: string;
   views: { views: ViewFile[]; kept: ViewName[]; changed?: number | null };
   parts: PartsDoc;
+  /** what a running views job is doing now (share: 0 to 1) */
+  progress?: { text: string; share: number } | null;
 }
 
 export const CHOICES: { id: Choice; label: string; hint: string }[] = [
@@ -135,9 +158,43 @@ export function outlineWord(part: Part, view: ViewName, source: ViewName): strin
   if (view === source) return part.files?.[view]?.mask ? "marked" : "not marked yet";
   const state = part.outlines[view];
   if (state === "fixed") return "fixed by you";
-  if (state === "carried") return part.files?.[view]?.mask ? "found" : "not seen";
+  if (state === "hidden") return "can't be seen from here";
+  if (state === "unsure") return "not found here: click to add";
+  if (state === "placed" && part.files?.[view]?.mask) return "found, check it";
+  if (state === "carried" || state === "placed") return part.files?.[view]?.mask ? "found" : "not seen";
   if (state === "none") return "not seen from here";
   return part.files?.[view]?.mask ? "found" : "not carried yet";
+}
+
+/** Degrees the way people say them: how far from the front, and to which side (315 is 45 degrees to the right). */
+export function angleText(angle: number): string {
+  const a = ((Math.round(angle) % 360) + 360) % 360;
+  if (a === 0) return "from the front";
+  if (a === 180) return "from the back";
+  return a < 180 ? `${a}° to the left` : `${360 - a}° to the right`;
+}
+
+/** The line under a view's tile: its measured angle, or what is wrong with it. bad: it needs the owner's eye. */
+export function angleNote(view: ViewFile): { text: string; bad: boolean; title: string } | null {
+  const found = view.angle;
+  if (!found) return null;
+  if (found.state === "unchecked" || found.angle === null)
+    return { text: "angle not checked", bad: false, title: "Its angle could not be measured." };
+  if (found.state === "unsure")
+    return { text: "angle not sure", bad: true, title: "It could not be told which way this view faces: look at it yourself." };
+  const seen = angleText(found.angle);
+  if (found.state === "ok" && found.best != null && found.best !== found.angle)
+    return {
+      text: `fits ${seen}`,
+      bad: false,
+      title: `Seen this way it hardly changes as it turns: ${angleText(found.best)} fits best, ${seen} as well.`,
+    };
+  if (found.state === "ok") return { text: `measured ${seen}`, bad: false, title: `It should be ${angleText(found.want)}.` };
+  return {
+    text: found.looks_like ? `looks like the ${VIEW_LABEL[found.looks_like].toLowerCase()} view` : `looks like ${seen}, not ${angleText(found.want)}`,
+    bad: true,
+    title: `Measured ${seen}; it should be ${angleText(found.want)}. Left out until you tick it.`,
+  };
 }
 
 /** The front's marked parts are not on the other views yet (or the views changed since). */
