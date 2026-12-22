@@ -7,6 +7,8 @@ import type { GameAsset, Kind, StepState } from "./api";
 export type StepId =
   | "concept"
   | "cutout"
+  | "views"
+  | "imgparts"
   | "shape"
   | "detail"
   | "cleanup"
@@ -96,6 +98,37 @@ export const STEPS: StepDef[] = [
     typical: "about 15 s",
   },
   {
+    // owner 2026-12-21: Picture -> Views -> Parts, before any 3D. The views are named files in the asset's folder
+    // (views/front.png ...) whatever made them; its own panel (ImageStages.tsx) holds the choices and the button.
+    id: "views",
+    title: "Views",
+    blurb: "Front, back, left and right pictures of the object, each saved under its name. The 3D steps can build from them.",
+    task: "image-views",
+    servers: ["image-stages"],
+    optional: true,
+    defaultOn: always,
+    produces: "image",
+    from: { image: ["cutout"] },
+    paramsFrom: (doc) => ({ asset_id: doc.id, subject: doc.kind === "character" || doc.kind === "creature" ? "character" : doc.name }),
+    typical: "about 2 min (with quarter turns about 5 min; Qwen-Image: about 8 min)",
+    heavy: true,
+  },
+  {
+    // owner 2026-12-21: mark the parts once on the front, carried to the other views; redraw only the picked ones
+    id: "imgparts",
+    title: "Parts",
+    blurb: "Mark each part once on the front view with a few clicks; the Studio finds it on the other views. Then redraw only the parts you pick.",
+    task: "image-parts-redraw",
+    servers: ["image-stages"],
+    optional: true,
+    defaultOn: never,
+    produces: "image",
+    from: { image: ["views"] },
+    paramsFrom: (doc) => ({ asset_id: doc.id, subject: doc.name }),
+    typical: "about 40 s a part on each view",
+    heavy: true,
+  },
+  {
     id: "shape",
     title: "3D shape",
     blurb: "Builds the 3D shape from the cut-out picture (no colours yet).",
@@ -108,7 +141,12 @@ export const STEPS: StepDef[] = [
     // Pixal3D Views only (other models do not know "subject"): the turnaround prompt names the object; characters
     // and creatures keep 3b's character prompt
     // Spellcast3D (owner 2026-12-20) also cleans the mesh and bakes its maps: Game-ready mesh and Paint can be skipped
-    paramsFrom: (doc) => ({ subject: doc.kind === "character" || doc.kind === "creature" ? "character" : doc.name }),
+    // Pixal3D Views builds from the Views step's named files once that step has made them (2026-12-21)
+    paramsFrom: (doc) => ({
+      subject: doc.kind === "character" || doc.kind === "creature" ? "character" : doc.name,
+      asset_id: doc.id,
+      ...(doc.steps.views?.jobs?.length && doc.steps.views.include !== false ? { angles: "asset" } : {}),
+    }),
     typical: "about 2 min",
     heavy: true,
   },
@@ -672,9 +710,11 @@ export function sources(world: World, step: StepDef): Record<string, StepDef | u
 /** Pixal3D Views building from the owner's own pictures (one per view, or one picture with all the views): the
  * cut-out is not used, so the step does not wait for it (2026-12-21). */
 function ownViewsOnly(world: World, step: StepDef): boolean {
-  if (chosen(world, step)?.server.id !== "pixal3d-views") return false;
   const angles = stepState(world.doc, step.id).params?.angles;
-  return angles === "mine" || angles === "split";
+  // the Views step with your own pictures does not need the cut-out either (2026-12-21)
+  if (step.id === "views") return angles === "mine" || angles === "split";
+  if (chosen(world, step)?.server.id !== "pixal3d-views") return false;
+  return angles === "mine" || angles === "split" || angles === "asset";
 }
 
 /** The input assets for running a step now, or the step still missing one. */

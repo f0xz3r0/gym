@@ -18,8 +18,17 @@ test("every kind gets the Views server, after TRELLIS.2", () => {
 });
 
 test("the turnaround names the object; characters keep 3b's prompt", () => {
-  assert.deepEqual(shape.paramsFrom!(doc("Wheel (test)", {}, "mechanical")), { subject: "Wheel (test)" });
-  assert.deepEqual(shape.paramsFrom!(doc("Garbage man", {}, "character")), { subject: "character" });
+  const wheel = doc("Wheel (test)", {}, "mechanical");
+  assert.deepEqual(shape.paramsFrom!(wheel), { subject: "Wheel (test)", asset_id: wheel.id });
+  const man = doc("Garbage man", {}, "character");
+  assert.deepEqual(shape.paramsFrom!(man), { subject: "character", asset_id: man.id });
+});
+
+test("once the Views step has made views, Pixal3D Views builds from them (2026-12-21)", () => {
+  const truck = doc("Truck", { views: { jobs: ["j1"] } }, "mechanical");
+  assert.equal(shape.paramsFrom!(truck).angles, "asset");
+  const off = doc("Truck", { views: { jobs: ["j1"], include: false } }, "mechanical");
+  assert.equal(shape.paramsFrom!(off).angles, undefined);
 });
 
 test("shape params round trip and two labelled views are enough", () => {

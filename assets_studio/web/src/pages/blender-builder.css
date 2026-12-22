@@ -22,12 +22,15 @@
 .builder-state { display: block; margin-bottom: 4px; font-size: 11px; font-weight: 600; color: var(--muted); }
 .builder-state.succeeded { color: var(--ok); }
 .builder-state.running, .builder-state.queued { color: var(--wait); }
+.builder-state.unreviewed { color: var(--warn); }
 .builder-state.failed { color: var(--bad); }
 .builder-progress { display: flex; gap: 10px; align-items: start; padding: 11px 12px; background: var(--sunken); border-radius: 6px; font-size: 12px; }
 .builder-progress .spinner { width: 14px; height: 14px; margin-top: 2px; flex: none; }
 .builder-progress p { margin: 3px 0 0; color: var(--muted); white-space: pre-wrap; overflow-wrap: anywhere; }
 .builder-failure { border: 1px solid var(--bad); background: var(--bad-soft); }
 .builder-failure strong { color: var(--bad-text); }
+.builder-review { padding: 11px 12px; border: 1px solid var(--warn); border-radius: 6px; background: var(--warn-soft); font-size: 12px; }
+.builder-review p { margin: 3px 0 0; white-space: pre-wrap; overflow-wrap: anywhere; }
 .builder-technical-details pre, .builder-description p { white-space: pre-wrap; overflow-wrap: anywhere; max-height: 280px; overflow: auto; margin: 10px 0 0; font-size: 12px; }
 .builder-technical-details pre { background: var(--sunken); padding: 12px; border-radius: 6px; }
 .builder-error { color: var(--bad-text); background: var(--bad-soft); border: 1px solid var(--bad); border-radius: 6px; padding: 10px 12px; white-space: pre-wrap; overflow-wrap: anywhere; }

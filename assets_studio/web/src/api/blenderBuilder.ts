@@ -26,6 +26,13 @@ export type BuilderStatus = {
   active_job?: string;
 };
 
+export type BuilderReview = {
+  status: "accepted" | "not_accepted" | "not_reviewed";
+  notes?: string;
+  reason?: string;
+  round?: number;
+};
+
 export type BuilderJob = {
   id: string;
   prompt: string;
@@ -42,6 +49,7 @@ export type BuilderJob = {
   summary?: string;
   metrics?: Record<string, unknown>;
   controls?: (string | { object: string; properties: Record<string, number | string | boolean> })[];
+  review?: BuilderReview;
   library_asset?: string;
   library_warning?: string;
   moving_parts?: boolean;

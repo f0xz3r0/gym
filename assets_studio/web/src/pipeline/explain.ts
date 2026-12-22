@@ -58,6 +58,7 @@ export const EXPLAIN: Record<string, Explain> = {
   // The views panel on the step sets these: where the views come from, who draws them, which to use.
   "pixal3d-views:angles": { hidden: true },
   "pixal3d-views:subject": { hidden: true },
+  "pixal3d-views:asset_id": { hidden: true },
   "pixal3d-views:views": { hidden: true },
   "pixal3d-views:drop": { hidden: true },
   "pixal3d-views:sheet_model": { hidden: true },

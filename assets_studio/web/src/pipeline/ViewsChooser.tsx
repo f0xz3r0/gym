@@ -50,6 +50,7 @@ export function ViewsChooser({
   allowOne,
   allowDrawn,
   allowSplit = false,
+  allowAsset = false,
   preview,
   previewJob,
   onPreview,
@@ -61,6 +62,8 @@ export function ViewsChooser({
   allowOne: boolean;
   /** One picture of yours that shows several views can be cut into them (the Shape step's Pixal3D Views). */
   allowSplit?: boolean;
+  /** The Views step's named files (views/front.png ... in the asset's folder; the Shape step, 2026-12-21). */
+  allowAsset?: boolean;
   /** The picture may be drawn from the concept (Regenerate parts); the Shape step's base is its cut-out. */
   allowDrawn: boolean;
   preview?: Asset | undefined;
@@ -89,6 +92,7 @@ export function ViewsChooser({
     onChange({ drop: all.filter((v) => !next.includes(v)) as View[] });
   };
   const angles: [Angles, string][] = [
+    ...(allowAsset ? ([["asset", "From the Views step ★"]] as [Angles, string][]) : []),
     ...(allowOne ? ([["one", "Just this picture"]] as [Angles, string][]) : []),
     ["sheet", "AI draws them from the picture"],
     ["mine", "My own pictures"],
@@ -188,7 +192,9 @@ export function ViewsChooser({
       {value.angles !== "one" && onPreview && (
         <div class="views-go">
           <button class="button primary" onClick={onPreview} disabled={Boolean(problem) || working} title={problem ?? ""}>
-            {value.angles === "split"
+            {value.angles === "asset"
+              ? "Check the views"
+              : value.angles === "split"
               ? "Cut into views"
               : value.angles === "mine"
               ? "Check my views"
@@ -363,7 +369,8 @@ function SplitPicture({ doc, split, onChange, onPick }: {
 export function ShapeViews({ doc, step }: { doc: GameAsset; step: StepDef }) {
   const world = worldOf(doc);
   if (chosen(world, step)?.server.id !== VIEWS_SERVER) return null;
-  const params = doc.steps[step.id]?.params ?? {};
+  // the step's own choice, else what the step fills in (From the Views step once that step has made views)
+  const params = { ...(step.paramsFrom?.(doc) ?? {}), ...(doc.steps[step.id]?.params ?? {}) };
   const choice = shapeChoice(params);
   const now = inputsNow(world, step);
   const image = "inputs" in now ? now.inputs.image : undefined;
@@ -374,6 +381,7 @@ export function ShapeViews({ doc, step }: { doc: GameAsset; step: StepDef }) {
   const matches = (job: Job) => {
     const p = job.params as Record<string, unknown>;
     const want = shapeParams(choice);
+    if (choice.angles === "asset") return p.angles === "asset" && p.asset_id === doc.id;
     if (choice.angles === "split")
       return p.angles === "split" && p.split_image === want.split_image && p.split_layout === want.split_layout &&
         p.split_order === want.split_order;
@@ -410,7 +418,7 @@ export function ShapeViews({ doc, step }: { doc: GameAsset; step: StepDef }) {
         server: VIEWS_SERVER,
         task: "3d-views-preview",
         count: 1,
-        params: { ...shapeParams(next), drop: "", subject: subjectOf(doc) },
+        params: { ...shapeParams(next), drop: "", subject: subjectOf(doc), asset_id: doc.id },
         inputs: next.angles === "sheet" && image ? { image } : {},
         dependencies: {},
       });
@@ -430,6 +438,7 @@ export function ShapeViews({ doc, step }: { doc: GameAsset; step: StepDef }) {
         onChange={save}
         allowOne={false}
         allowSplit
+        allowAsset
         allowDrawn={false}
         preview={preview}
         previewJob={job}

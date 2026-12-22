@@ -12,6 +12,7 @@ import { Picker } from "./Picker";
 import { RegenPanel } from "./RegenParts";
 import { CleanPanel } from "./CleanShapes";
 import { ShapeViews } from "./ViewsChooser";
+import { PartsStep, ViewsStep } from "./ImageStages";
 import { Thumb } from "./Preview";
 import {
   act,
@@ -119,6 +120,8 @@ export function StepCard({
 
   const now = inputsNow(world, step);
   const missing = "missing" in now ? now.missing : undefined;
+  // the Picture stage's Views and Parts steps: their own panel holds the choices and the one main button (2026-12-21)
+  const custom = step.id === "views" || step.id === "imgparts";
   const failedJob = latest?.status === "failed" ? latest : undefined;
 
   async function run() {
@@ -150,7 +153,8 @@ export function StepCard({
         <div class="step-title">
           <h3>
             {step.title}{" "}
-            {state === "running" && running[0] ? (
+            {/* the Views and Parts panels show their own bar with a better estimate: one number on screen */}
+            {state === "running" && running[0] && !custom ? (
               <RunningChip job={running.find((job) => job.status === "running") ?? running[0]} typical={step.typical} />
             ) : (
               <StatusChip status={state} />
@@ -179,7 +183,9 @@ export function StepCard({
 
       {step.id === "concept" && <ConceptPrompt doc={doc} />}
       {step.userInput && <UserInput doc={doc} step={step} />}
-      {options.length > 1 && choice && (
+      {step.id === "views" && <ViewsStep doc={doc} step={step} />}
+      {step.id === "imgparts" && <PartsStep doc={doc} step={step} />}
+      {!custom && options.length > 1 && choice && (
         <ModelCards
           options={options}
           current={choice.server.id}
@@ -198,7 +204,7 @@ export function StepCard({
         </p>
       )}
 
-      {choice && (
+      {choice && !custom && (
         <Settings
           step={step}
           server={choice.server.id}
@@ -220,7 +226,7 @@ export function StepCard({
         />
       )}
 
-      {running.map((job) => (
+      {!custom && running.map((job) => (
         <div class="job-line" key={job.id}>
           <JobProgress job={job} typical={step.typical} />
           <button class="button small ghost" onClick={() => void act(() => cancelJob(job))}>
@@ -234,7 +240,7 @@ export function StepCard({
           This result was made from an older version of an earlier step. Run it again to bring it up to date, or keep it as it is.
         </p>
       )}
-      {failedJob && running.length === 0 && (
+      {failedJob && running.length === 0 && !custom && (
         <div class="note error">
           <b>Last run failed.</b> {failedJob.error_message ?? "No details were given."}
           <div class="note-actions">
@@ -250,7 +256,7 @@ export function StepCard({
           You can still run it by hand.
         </p>
       )}
-      {state === "blocked" && (
+      {state === "blocked" && !custom && (
         <p class="note">
           {missing ? <>Needs a result from <b>{missing.title}</b> first.</> : "Turn on an earlier step that this one can build from."}
         </p>
@@ -261,7 +267,7 @@ export function StepCard({
         </p>
       )}
 
-      <footer class="step-actions">
+      {!custom && <footer class="step-actions">
         <button
           class="button primary"
           disabled={starting || state === "blocked" || state === "nomodel" || (state === "running" && step.id !== "concept")}
@@ -306,7 +312,7 @@ export function StepCard({
             Use my own file…
           </button>
         )}
-      </footer>
+      </footer>}
 
       {list.length > 0 && <h4 class="results-head">Results <span class="muted small">(click one to see it; the ringed one goes on to the next step)</span></h4>}
       {list.length > 0 && (

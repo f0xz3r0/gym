@@ -322,3 +322,85 @@ h1 { font-size: 32px; font-weight: 700; letter-spacing: -0.01em; }
   background: var(--stage, var(--accent)); color: var(--on-stage, #fff); border: 0;
 }
 .split-cell select.unused { background: #e4e6ea; color: #555; }
+
+/* ---- The Picture stage's Views and Parts steps (ImageStages.tsx, 2026-12-21). One quiet panel per step; the part
+   marker's big picture with its coloured outlines is the one loud thing. */
+.stage-panel { display: grid; gap: 14px; }
+.stage-panel .pf-field { margin: 0; }
+.stage-check { display: flex; gap: 8px; align-items: baseline; flex-wrap: wrap; }
+.stage-go { display: flex; gap: 12px; align-items: center; flex-wrap: wrap; }
+.stage-go .button.big { font-size: 16px; padding: 11px 20px; }
+.stage-main { padding-top: 14px; border-top: 1px solid var(--border); }
+.stage-tiles { display: flex; gap: 14px; flex-wrap: wrap; }
+.stage-tile { display: grid; gap: 6px; justify-items: start; width: 168px; }
+.stage-tile-pic { position: relative; display: block; width: 168px; height: 168px; padding: 6px; border-radius: 12px;
+  border: 2px solid var(--border); background: #f2f3f5; cursor: pointer; }
+.stage-tile.on .stage-tile-pic { border-color: var(--stage, var(--accent)); }
+.stage-tile.off .stage-tile-pic { opacity: 0.45; filter: grayscale(1); }
+.stage-tile-pic img { width: 100%; height: 100%; object-fit: contain; }
+.stage-tile-pic:focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; }
+.stage-tick { position: absolute; top: 8px; right: 8px; width: 22px; height: 22px; border-radius: 50%; display: grid;
+  place-items: center; font-size: 13px; font-weight: 700; background: var(--stage, var(--accent)); color: var(--on-stage); }
+.stage-tile.off .stage-tick { background: var(--surface); border: 1.5px solid var(--border); }
+.stage-tile-name { font-weight: 700; }
+.split-choose { display: flex; gap: 14px; align-items: flex-start; flex-wrap: wrap; }
+.split-choose .thumb { width: 160px; height: 160px; }
+.split-order { display: flex; gap: 10px; flex-wrap: wrap; margin: 10px 0; }
+.split-order label { display: grid; gap: 2px; }
+
+.parts-how { margin: 0; padding: 0; list-style: none; display: grid; gap: 6px; counter-reset: how; }
+.parts-how li { counter-increment: how; display: flex; gap: 10px; align-items: baseline; color: var(--muted); }
+.parts-how li::before { content: counter(how); flex: none; width: 22px; height: 22px; border-radius: 50%; display: grid;
+  place-items: center; font-size: 12.5px; font-weight: 700; border: 1.5px solid var(--border); }
+.parts-how li.now { color: var(--text); }
+.parts-how li.now::before { border-color: var(--stage, var(--accent)); color: var(--stage, var(--accent)); }
+.parts-how li.done::before { content: "✓"; background: var(--good-soft); border-color: var(--good); color: var(--good); }
+
+.parts-step { container-type: inline-size; }
+.marker { display: grid; grid-template-columns: minmax(0, 1fr) 330px; gap: 18px; align-items: start; }
+/* the step card is narrow beside the rail even on a wide screen: one column, the part list in two */
+@container (max-width: 860px) {
+  .marker { grid-template-columns: minmax(0, 1fr); }
+  .parts-list { grid-template-columns: repeat(auto-fill, minmax(250px, 1fr)); }
+  .parts-list-head, .parts-list > p { grid-column: 1 / -1; }
+}
+.marker-main { display: grid; gap: 10px; min-width: 0; }
+.marker-stage { display: grid; place-items: center; padding: 14px; border-radius: 16px; background:
+  radial-gradient(circle at 50% 45%, #ffffff 0, #eceff3 70%); border: 1px solid var(--border); }
+@media (prefers-color-scheme: dark) { .marker-stage { background: radial-gradient(circle at 50% 45%, #3a4252 0, #262d3a 70%); } }
+.marker-pic { position: relative; width: fit-content; max-width: 100%; cursor: crosshair; user-select: none; }
+.marker-pic img { display: block; width: auto; max-width: 100%; height: auto; max-height: min(68vh, 620px); min-height: 280px; object-fit: contain; }
+.marker-pic canvas { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
+.marker-status { margin: 0; min-height: 1.4em; color: var(--muted); }
+.marker-strip { display: flex; gap: 10px; overflow-x: auto; padding-bottom: 4px; }
+.marker-thumb { display: grid; gap: 2px; justify-items: start; padding: 6px; border-radius: 12px; border: 2px solid transparent;
+  background: var(--surface-2); cursor: pointer; text-align: left; flex: none; width: 128px; }
+.marker-thumb.on { border-color: var(--stage, var(--accent)); background: var(--surface); }
+.marker-thumb:focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; }
+.marker-thumb-pic { position: relative; display: block; width: 112px; height: 112px; }
+.marker-thumb-pic img { width: 100%; height: 100%; object-fit: contain; }
+.marker-thumb-pic canvas { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; }
+.marker-thumb-name { font-weight: 700; font-size: 13.5px; }
+.marker-thumb-word { font-size: 12.5px; }
+
+.parts-list { display: grid; gap: 10px; }
+.parts-list-head { display: flex; justify-content: space-between; align-items: center; }
+.parts-list-head h4 { margin: 0; }
+.part-row { display: grid; gap: 8px; padding: 10px 12px; border-radius: 12px; border: 1.5px solid var(--border);
+  border-left: 6px solid var(--part); background: var(--surface); cursor: pointer; }
+.part-row.on { border-color: var(--part); box-shadow: 0 0 0 1px var(--part); }
+.part-row-head { display: flex; gap: 8px; align-items: center; }
+.part-swatch { flex: none; width: 18px; height: 18px; border-radius: 50%; background: var(--part); border: 2px solid var(--surface);
+  box-shadow: 0 0 0 1.5px var(--part); padding: 0; cursor: pointer; }
+.part-name { flex: 1; min-width: 0; font-weight: 700; font-size: 15px; border: 1px solid transparent; background: transparent;
+  padding: 3px 6px; border-radius: 6px; }
+.part-name:hover, .part-name:focus { border-color: var(--border); background: var(--surface); }
+.part-choice { margin: 0; display: grid; grid-template-columns: 1fr 1fr; }
+.part-choice button { font-size: 13px; padding: 5px 8px; }
+.part-of, .part-prompt { display: grid; gap: 4px; }
+.part-prompt textarea { width: 100%; resize: vertical; }
+.part-compare { display: grid; gap: 8px; }
+.part-compare-pics { display: flex; gap: 8px; flex-wrap: wrap; }
+.part-compare-pics figure { margin: 0; display: grid; gap: 2px; }
+.part-compare-pics img { width: 84px; height: 84px; object-fit: contain; background: #f2f3f5; border-radius: 8px; }
+.part-compare-actions { display: flex; gap: 8px; }

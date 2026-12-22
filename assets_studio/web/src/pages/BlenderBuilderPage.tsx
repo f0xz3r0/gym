@@ -43,7 +43,8 @@ function loadJob(): string {
 }
 
 const busy = (job: BuilderJob) => job.status === "queued" || job.status === "running";
-const statusLabel = (job: BuilderJob) => ({ queued: "Queued", running: "Working", succeeded: "Ready", failed: "Needs attention", cancelled: "Cancelled" })[job.status];
+const reviewProblem = (job: BuilderJob) => job.status === "succeeded" && job.review && job.review.status !== "accepted" ? job.review : null;
+const statusLabel = (job: BuilderJob) => reviewProblem(job) ? (job.review?.status === "not_accepted" ? "Built · review found problems" : "Built · not reviewed") : ({ queued: "Queued", running: "Working", succeeded: "Ready", failed: "Needs attention", cancelled: "Cancelled" })[job.status];
 const failureText = (error: unknown) => error instanceof Error ? error.message : String(error);
 
 function historyTitle(job: BuilderJob): string {
@@ -83,10 +84,11 @@ function Result({ job, onOpen, onReuse, opening }: { job: BuilderJob; onOpen: ()
   const mainDownloads = job.files.filter(file => file.kind === "blend" || file.kind === "glb");
   const otherDownloads = job.files.filter(file => file.kind !== "blend" && file.kind !== "glb" && file.kind !== "image");
   const failed = job.status === "failed";
+  const review = reviewProblem(job);
   const technicalDetails = job.error || (failed ? job.message : "");
   return <section class="builder-card builder-result" aria-label="Build result">
     <div class="builder-heading-row">
-      <div><span class={`builder-state ${job.status}`}>{statusLabel(job)}</span>
+      <div><span class={`builder-state ${review ? "unreviewed" : job.status}`}>{statusLabel(job)}</span>
         <h2>{job.title ?? (job.kind === "model-install" ? "Model download" : "Your build")}</h2></div>
       <div class="builder-result-actions">
         {job.prompt && job.kind !== "model-install" && <button class="button" onClick={onReuse}>Use these settings</button>}
@@ -101,6 +103,13 @@ function Result({ job, onOpen, onReuse, opening }: { job: BuilderJob; onOpen: ()
       <div><strong>{failed ? "This build could not finish." : job.stage || statusLabel(job)}</strong>
         {failed ? <p>Your description and any saved files are kept. Adjust the description or try another installed model, then build again.</p> : job.message && <p>{job.message}</p>}</div>
     </div>
+    {review && <div class="builder-review" role="status">
+      <strong>{review.status === "not_accepted" ? "The picture review did not accept this build." : "Nobody has checked how this build looks."}</strong>
+      <p>{review.status === "not_accepted" ? review.notes || "The model gave no reason." : review.reason}</p>
+      <p>The files were built and exported. Look at every view before you use them.</p>
+    </div>}
+    {job.status === "succeeded" && job.review?.status === "accepted" && <details><summary>Picture review: accepted</summary>
+      <p class="hint">{job.review.notes || "The model gave no notes."} The model can miss mistakes, so look at the views yourself.</p></details>}
     {technicalDetails && <details class="builder-technical-details"><summary>Technical details</summary><pre>{technicalDetails}</pre></details>}
     {(image || model) && <>
       <div class="row builder-preview-tabs" role="group" aria-label="Preview view">
@@ -258,7 +267,7 @@ export function BlenderBuilderPage() {
             <label class="field"><span>Repair attempts</span><select value={draft.repairs} onChange={event => {
               const repairs = Number(event.currentTarget.value);
               if (repairs === 1 || repairs === 2 || repairs === 3) setDraft(current => ({ ...current, repairs }));
-            }}><option value="1">1</option><option value="2">2</option><option value="3">3</option></select><span class="hint">The model can revise code after a failed build or review.</span></label>
+            }}><option value="1">1</option><option value="2">2</option><option value="3">3</option></select><span class="hint">Up to this many fixes when the code fails, and up to this many revisions after the picture review. More can take longer.</span></label>
             <label class="field"><span>Seed</span><input type="text" inputMode="numeric" value={draft.seed} aria-invalid={!seedValid}
               onInput={event => setDraft(current => ({ ...current, seed: event.currentTarget.value }))} /><span class="hint">Keep the same seed when comparing models. Leave blank for a new seed.</span></label>
             {!seedValid && <p class="builder-error">Enter a whole-number seed between 0 and 4,294,967,295.</p>}

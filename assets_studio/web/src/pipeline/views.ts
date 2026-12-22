@@ -4,7 +4,7 @@
 export const VIEWS = ["front", "left", "back", "right"] as const;
 export type View = (typeof VIEWS)[number];
 /** split: one picture of yours that shows several views, cut into them (owner, 2026-12-21; Shape step only). */
-export type Angles = "one" | "mine" | "sheet" | "split";
+export type Angles = "one" | "mine" | "sheet" | "split" | "asset";
 export type Layout = "auto" | "grid" | "row";
 
 /** One picture with several views: its library id, how the views are laid out, and the view in each panel (reading
@@ -65,7 +65,7 @@ export function shapeChoice(params: Record<string, unknown>): AngleChoice {
   }
   return {
     images,
-    angles: params.angles === "mine" || params.angles === "split" ? params.angles : "sheet",
+    angles: params.angles === "mine" || params.angles === "split" || params.angles === "asset" ? params.angles : "sheet",
     split: {
       image: typeof params.split_image === "string" ? params.split_image : "",
       layout: params.split_layout === "grid" || params.split_layout === "row" ? params.split_layout : "auto",
@@ -85,7 +85,7 @@ export function shapeParams(choice: AngleChoice): Record<string, unknown> {
   const views: Record<string, string> = {};
   for (const image of choice.images) if (image.view) views[image.view] = image.asset;
   return {
-    angles: choice.angles === "mine" || choice.angles === "split" ? choice.angles : "sheet",
+    angles: choice.angles === "mine" || choice.angles === "split" || choice.angles === "asset" ? choice.angles : "sheet",
     split_image: choice.split?.image ?? "",
     split_layout: choice.split?.layout ?? "auto",
     split_order: (choice.split?.order ?? SPLIT_ORDER).join(","),
