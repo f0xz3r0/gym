@@ -7,7 +7,7 @@ import { taskLabel } from "../format";
 import { jobs, servers } from "../state/store";
 import { act, cancelJob, docs } from "./state";
 import { PENDING, stepById } from "./steps";
-import { clock, Dot, JOB_TEXT, useElapsed } from "./ui";
+import { clock, ConfirmButton, Dot, JOB_TEXT, useElapsed } from "./ui";
 
 /** Which game asset and step a job belongs to, if any. */
 function owners() {
@@ -105,7 +105,7 @@ const STATE_TEXT: Record<string, string> = {
 
 const failureText = (error: unknown) => (error instanceof Error ? error.message : String(error));
 
-/** The language models Ollama holds: what is installed, and a button to download a removed one again. */
+/** The language models Ollama holds: what is installed, and buttons to delete one or download it again. */
 function LanguageModels() {
   const [status, setStatus] = useState<BuilderStatus>();
   const [builds, setBuilds] = useState<BuilderJob[]>([]);
@@ -141,6 +141,17 @@ function LanguageModels() {
     setProblem(undefined);
     try {
       save(await blenderBuilder.install(model.id));
+    } catch (error) {
+      setProblem({ model: model.id, text: failureText(error) });
+    } finally {
+      setAsking("");
+    }
+  }
+  async function remove(model: BuilderModel) {
+    setAsking(model.id);
+    setProblem(undefined);
+    try {
+      setStatus(await blenderBuilder.remove(model.id));
     } catch (error) {
       setProblem({ model: model.id, text: failureText(error) });
     } finally {
@@ -183,6 +194,8 @@ function LanguageModels() {
                   </td>
                   <td>
                     {loading ? loading.message : model.installed ? "Installed" : "Not installed"}
+                    {!loading && model.needed_by && <div class="small muted">Needed by {model.needed_by}.</div>}
+                    {model.installed && problem?.model === model.id && <div class="small error-text">{problem.text}</div>}
                     {!model.installed && !loading && failure && <div class="small error-text">{failure}</div>}
                     {!model.installed && !loading && full && (
                       <div class="small muted">Free up space first: needs {Math.ceil(needed)} GB free.</div>
@@ -193,8 +206,22 @@ function LanguageModels() {
                       <button class="button small ghost" onClick={() => void cancel(loading)}>
                         Cancel
                       </button>
+                    ) : model.installed ? (
+                      status.can_delete &&
+                      !busy &&
+                      asking !== model.id && (
+                        <ConfirmButton
+                          class="small"
+                          label="Delete"
+                          confirm={
+                            model.downloadable
+                              ? `Delete${model.size_gb ? ` ${model.size_gb} GB` : ""}? Click again`
+                              : "Delete? It can't be downloaded here again. Click again"
+                          }
+                          onConfirm={() => void remove(model)}
+                        />
+                      )
                     ) : (
-                      !model.installed &&
                       model.downloadable && (
                         <button
                           class="button small"

@@ -15,6 +15,8 @@ export type BuilderModel = {
   source?: string;
   size_gb?: number;
   downloadable?: boolean;
+  /** What stops working without this model. */
+  needed_by?: string;
 };
 
 export type BuilderStatus = {
@@ -27,6 +29,8 @@ export type BuilderStatus = {
   /** Free space on the drive Ollama saves models to, and what must stay free after a download. */
   free_gb?: number;
   headroom_gb?: number;
+  /** Missing until the studio has restarted with the delete route. */
+  can_delete?: boolean;
 };
 
 export type BuilderReview = {
@@ -94,4 +98,5 @@ export const blenderBuilder = {
   cancel: (id: string) => request<BuilderJob>(`/jobs/${encodeURIComponent(id)}/cancel`, {}),
   open: (id: string) => request<{ opened: boolean }>(`/jobs/${encodeURIComponent(id)}/open`, {}),
   install: (model: string) => request<BuilderJob>("/models/install", { model }),
+  remove: (model: string) => request<BuilderStatus>("/models/delete", { model }),
 };
