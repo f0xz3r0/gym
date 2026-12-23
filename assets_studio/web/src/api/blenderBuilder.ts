@@ -23,7 +23,10 @@ export type BuilderStatus = {
   ollama: boolean;
   message?: string;
   models: BuilderModel[];
-  active_job?: string;
+  active_job?: string | null;
+  /** Free space on the drive Ollama saves models to, and what must stay free after a download. */
+  free_gb?: number;
+  headroom_gb?: number;
 };
 
 export type BuilderReview = {

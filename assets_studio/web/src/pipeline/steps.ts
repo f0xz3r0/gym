@@ -71,6 +71,34 @@ const ASSET_CLASS: Record<Kind, string> = {
   creature: "character or creature",
 };
 
+/** The "Clay" picture style (pipeline/style-lock/clay.json): plain grey reference pictures, shape only. */
+export const isClay = (doc: Pick<GameAsset, "profile">) => doc.profile === "clay";
+
+/** The object as the picture steps name it; a clay asset's views and part redraws have to say clay too. */
+export function pictureSubject(doc: Pick<GameAsset, "name" | "profile">): string {
+  const name = doc.name.replace(/\s*[([][^)\]]*[)\]]/g, "").trim();
+  return isClay(doc) && !/\bclay\b/i.test(name) ? `plain matte grey clay ${withoutColours(name) || "object"}, untextured` : doc.name;
+}
+
+const COLOURS =
+  /\b(?:(?:dark|light|bright|pale|deep|vivid)[ -])?(?:red|orange|yellow|green|blue|indigo|violet|purple|pink|brown|black|white|beige|cream|gold|golden|silver|teal|turquoise|navy|olive|rusty|colou?rful|multicolou?red)\b(?! (?:studio )?background)(?:,? and (?=\w))?[ ]?/gi;
+
+/** Colour words out: a "green bin" and "black wheels" came out green and black whatever the clay words said. */
+export const withoutColours = (text: string) =>
+  text.replace(COLOURS, "").replace(/ +([.,;])/g, "$1").replace(/ {2,}/g, " ").replace(/\bA(n?) (?=[a-z])/g, "A ").trim();
+
+/** A clay concept prompt: the object without its colours, then the clay words last, where the model minds them most
+ * (the order of the grey dumpster's prompt, 2026-12-22). */
+export function withClay(prompt: string, lock: StyleLock, subject = ""): string {
+  let base = prompt.split(lock.prompt).join("").trim();
+  if (subject && base.startsWith(subject)) base = base.slice(subject.length).trim();
+  return [withoutColours(`${subject} ${base}`), lock.prompt].filter(Boolean).join(" ");
+}
+
+/** The short idea for the description writer; for clay without the colours and wear it would otherwise invent. */
+export const writerIdea = (doc: Pick<GameAsset, "profile">, idea: string) =>
+  isClay(doc) ? `${withoutColours(idea).replace(/\.?$/, ".")} Untextured matte grey clay, like a Blender model in the default grey material.` : idea;
+
 export const STEPS: StepDef[] = [
   {
     id: "concept",
@@ -109,7 +137,7 @@ export const STEPS: StepDef[] = [
     defaultOn: always,
     produces: "image",
     from: { image: ["cutout"] },
-    paramsFrom: (doc) => ({ asset_id: doc.id, subject: doc.kind === "character" || doc.kind === "creature" ? "character" : doc.name }),
+    paramsFrom: (doc) => ({ asset_id: doc.id, subject: doc.kind === "character" || doc.kind === "creature" ? "character" : pictureSubject(doc) }),
     typical: "about 4 min (with quarter turns about 9 min; Qwen-Image: longer)",
     heavy: true,
   },
@@ -124,7 +152,7 @@ export const STEPS: StepDef[] = [
     defaultOn: never,
     produces: "image",
     from: { image: ["views"] },
-    paramsFrom: (doc) => ({ asset_id: doc.id, subject: doc.name }),
+    paramsFrom: (doc) => ({ asset_id: doc.id, subject: pictureSubject(doc) }),
     typical: "about 40 s a part on each view",
     heavy: true,
   },

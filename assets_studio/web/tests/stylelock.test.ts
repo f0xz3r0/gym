@@ -3,7 +3,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 
-import { negativeWithLock, type StyleLock, subjectSentence, withStyleLock } from "../src/pipeline/steps";
+import { negativeWithLock, pictureSubject, type StyleLock, subjectSentence, withClay, withStyleLock, writerIdea } from "../src/pipeline/steps";
 
 const lock: StyleLock = {
   profile: "stylised",
@@ -42,4 +42,19 @@ test("negative terms are merged without repeats", () => {
   assert.equal(negativeWithLock("text, blurry", lock), "text, blurry, photo, watermark");
   assert.equal(negativeWithLock("", lock), "photo, text, watermark");
   assert.equal(negativeWithLock("text, blurry", undefined), "text, blurry");
+});
+
+test("a clay asset's views and description ask for clay; other styles are untouched", () => {
+  assert.equal(pictureSubject({ name: "Wheelie bin (test)", profile: "clay" }), "plain matte grey clay Wheelie bin, untextured");
+  assert.equal(pictureSubject({ name: "Wheelie bin (test)", profile: "" }), "Wheelie bin (test)");
+  assert.match(writerIdea({ profile: "clay" }, "wheelie bin"), /^wheelie bin\. Untextured matte grey clay/);
+  assert.equal(writerIdea({ profile: "realistic" }, "wheelie bin"), "wheelie bin");
+});
+
+test("a clay prompt drops colour words, keeps the white background, and ends with the clay words once", () => {
+  const clay = { ...lock, prompt: "All grey clay." };
+  const once = withClay("A green plastic bin with small black rubber wheels on a plain white background.", clay, "A single bin.");
+  assert.equal(once, "A single bin. A plastic bin with small rubber wheels on a plain white background. All grey clay.");
+  assert.equal(withClay(once, clay, "A single bin."), once);
+  assert.match(writerIdea({ profile: "clay" }, "red and blue bin"), /^bin\. /);
 });

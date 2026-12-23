@@ -14,6 +14,7 @@ import {
   rigPose,
   rigReady,
   included,
+  isClay,
   inputsNow,
   isStale,
   kindPurpose,
@@ -31,7 +32,9 @@ import {
   type World,
   negativeWithLock,
   subjectSentence,
+  withClay,
   withStyleLock,
+  writerIdea,
 } from "./steps";
 
 // ------------------------------------------------------------------ documents
@@ -250,7 +253,7 @@ function jobBody(
   }
   // the 3D style lock of the asset's profile (B37), put first (B46): suffix and palette, and the negative where taken
   if (step.id === "concept" && lock) {
-    if (typeof body.prompt === "string") body.prompt = withStyleLock(body.prompt, lock, subjectSentence(world.doc.name));
+    if (typeof body.prompt === "string") body.prompt = (isClay(world.doc) ? withClay : withStyleLock)(body.prompt, lock, subjectSentence(world.doc.name));
     const negative = body.params?.negative_prompt;
     if (typeof negative === "string") body.params = { ...body.params, negative_prompt: negativeWithLock(negative, lock) };
   }
@@ -425,8 +428,9 @@ export const setParams = (doc: GameAsset, step: StepDef, params: Record<string, 
 export const WRITER = "asset-prompt-agent";
 
 export async function writePrompt(doc: GameAsset): Promise<Job> {
-  const idea = (doc.idea || doc.prompt).trim();
-  if (!idea) throw new Error("Type a short idea first, e.g. “rusty wheelbarrow”.");
+  const typed = (doc.idea || doc.prompt).trim();
+  if (!typed) throw new Error("Type a short idea first, e.g. “rusty wheelbarrow”.");
+  const idea = writerIdea(doc, typed);
   // the writer also gets the size so its description agrees with it (the size itself is added to the concept prompt)
   const size = sizePrompt(doc);
   const job = await api.createJob({

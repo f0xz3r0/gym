@@ -1,4 +1,7 @@
 // Queue (what is running and waiting) and Models (which model servers are up).
+import { useEffect, useState } from "preact/hooks";
+
+import { type BuilderJob, type BuilderModel, type BuilderStatus, blenderBuilder } from "../api/blenderBuilder";
 import type { Job } from "../api/client";
 import { taskLabel } from "../format";
 import { jobs, servers } from "../state/store";
@@ -100,6 +103,120 @@ const STATE_TEXT: Record<string, string> = {
   unavailable: "Not running",
 };
 
+const failureText = (error: unknown) => (error instanceof Error ? error.message : String(error));
+
+/** The language models Ollama holds: what is installed, and a button to download a removed one again. */
+function LanguageModels() {
+  const [status, setStatus] = useState<BuilderStatus>();
+  const [builds, setBuilds] = useState<BuilderJob[]>([]);
+  const [asking, setAsking] = useState("");
+  const [problem, setProblem] = useState<{ model: string; text: string }>();
+  const [offline, setOffline] = useState("");
+
+  useEffect(() => {
+    let mounted = true;
+    let timer: number | undefined;
+    const refresh = async () => {
+      try {
+        const [next, list] = await Promise.all([blenderBuilder.status(), blenderBuilder.jobs()]);
+        if (!mounted) return;
+        setStatus(next);
+        setBuilds(list.jobs);
+        setOffline("");
+      } catch (error) {
+        if (mounted) setOffline(failureText(error));
+      }
+      if (mounted) timer = window.setTimeout(() => void refresh(), 2000);
+    };
+    void refresh();
+    return () => {
+      mounted = false;
+      window.clearTimeout(timer);
+    };
+  }, []);
+
+  const save = (job: BuilderJob) => setBuilds((current) => [job, ...current.filter((item) => item.id !== job.id)]);
+  async function download(model: BuilderModel) {
+    setAsking(model.id);
+    setProblem(undefined);
+    try {
+      save(await blenderBuilder.install(model.id));
+    } catch (error) {
+      setProblem({ model: model.id, text: failureText(error) });
+    } finally {
+      setAsking("");
+    }
+  }
+  async function cancel(job: BuilderJob) {
+    try {
+      save(await blenderBuilder.cancel(job.id));
+    } catch (error) {
+      setProblem({ model: job.model, text: failureText(error) });
+    }
+  }
+
+  const busy = builds.some((job) => PENDING.has(job.status));
+  return (
+    <>
+      <h2>Language models</h2>
+      <p class="muted">
+        Used by Blender builds, the prompt writer and scene plans.
+        {status?.free_gb !== undefined && ` ${status.free_gb} GB free on this drive.`}
+      </p>
+      {offline && <p class="error-text">{offline}</p>}
+      {status && !status.ollama && <p class="muted">Ollama is not running, so installed models cannot be listed.</p>}
+      {status?.ollama && (
+        <table class="table">
+          <tbody>
+            {status.models.map((model) => {
+              const last = builds.find((job) => job.kind === "model-install" && job.model === model.id);
+              const loading = last && PENDING.has(last.status) ? last : undefined;
+              const needed = (model.size_gb ?? 0) + (status.headroom_gb ?? 0);
+              const full = status.free_gb !== undefined && status.free_gb < needed;
+              const failure =
+                problem?.model === model.id ? problem.text : last?.status === "failed" ? last.message : undefined;
+              return (
+                <tr key={model.id}>
+                  <td>
+                    <b>{model.name}</b>
+                    {model.size_gb !== undefined && <div class="muted small">{model.size_gb} GB</div>}
+                  </td>
+                  <td>
+                    {loading ? loading.message : model.installed ? "Installed" : "Not installed"}
+                    {!model.installed && !loading && failure && <div class="small error-text">{failure}</div>}
+                    {!model.installed && !loading && full && (
+                      <div class="small muted">Free up space first: needs {Math.ceil(needed)} GB free.</div>
+                    )}
+                  </td>
+                  <td>
+                    {loading ? (
+                      <button class="button small ghost" onClick={() => void cancel(loading)}>
+                        Cancel
+                      </button>
+                    ) : (
+                      !model.installed &&
+                      model.downloadable && (
+                        <button
+                          class="button small"
+                          disabled={full || busy || Boolean(asking)}
+                          title={busy ? "Wait for the running build or download to finish" : undefined}
+                          onClick={() => void download(model)}
+                        >
+                          Download
+                        </button>
+                      )
+                    )}
+                  </td>
+                </tr>
+              );
+            })}
+          </tbody>
+        </table>
+      )}
+    </>
+  );
+}
+
 export function ModelsPage() {
   return (
     <div class="page">
@@ -148,6 +265,7 @@ export function ModelsPage() {
           ))}
         </tbody>
       </table>
+      <LanguageModels />
     </div>
   );
 }
