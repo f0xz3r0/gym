@@ -57,4 +57,5 @@ test("a clay prompt drops colour words, keeps the white background, and ends wit
   assert.equal(once, "A single bin. A plastic bin with small rubber wheels on a plain white background. All grey clay.");
   assert.equal(withClay(once, clay, "A single bin."), once);
   assert.match(writerIdea({ profile: "clay" }, "red and blue bin"), /^bin\. /);
+  assert.equal(withClay("Diffuse studio lighting with minimal cast shadows.", clay), "Diffuse studio lighting with no cast shadows. All grey clay.");
 });

@@ -87,12 +87,15 @@ const COLOURS =
 export const withoutColours = (text: string) =>
   text.replace(COLOURS, "").replace(/ +([.,;])/g, "$1").replace(/ {2,}/g, " ").replace(/\bA(n?) (?=[a-z])/g, "A ").trim();
 
+/** Descriptions written before 2026-12-23 ask for "minimal cast shadow"; clay wants none. */
+const withoutShadow = (text: string) => text.replace(/\bminimal (?:cast )?shadow(s?)\b/gi, "no cast shadow$1");
+
 /** A clay concept prompt: the object without its colours, then the clay words last, where the model minds them most
  * (the order of the grey dumpster's prompt, 2026-12-22). */
 export function withClay(prompt: string, lock: StyleLock, subject = ""): string {
   let base = prompt.split(lock.prompt).join("").trim();
   if (subject && base.startsWith(subject)) base = base.slice(subject.length).trim();
-  return [withoutColours(`${subject} ${base}`), lock.prompt].filter(Boolean).join(" ");
+  return [withoutShadow(withoutColours(`${subject} ${base}`)), lock.prompt].filter(Boolean).join(" ");
 }
 
 /** The short idea for the description writer; for clay without the colours and wear it would otherwise invent. */
