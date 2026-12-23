@@ -195,6 +195,11 @@ function LanguageModels() {
                   <td>
                     {loading ? loading.message : model.installed ? "Installed" : "Not installed"}
                     {!loading && model.needed_by && <div class="small muted">Needed by {model.needed_by}.</div>}
+                    {!loading && model.shares_with && (
+                      <div class="small muted">
+                        Shares its file with {model.shares_with.join(", ")}. Space is freed only when all are deleted.
+                      </div>
+                    )}
                     {model.installed && problem?.model === model.id && <div class="small error-text">{problem.text}</div>}
                     {!model.installed && !loading && failure && <div class="small error-text">{failure}</div>}
                     {!model.installed && !loading && full && (
@@ -214,9 +219,11 @@ function LanguageModels() {
                           class="small"
                           label="Delete"
                           confirm={
-                            model.downloadable
-                              ? `Delete${model.size_gb ? ` ${model.size_gb} GB` : ""}? Click again`
-                              : "Delete? It can't be downloaded here again. Click again"
+                            !model.downloadable
+                              ? "Delete? It can't be downloaded here again. Click again"
+                              : model.shares_with
+                                ? "Delete? Frees no space on its own. Click again"
+                                : `Delete${model.size_gb ? ` ${model.size_gb} GB` : ""}? Click again`
                           }
                           onConfirm={() => void remove(model)}
                         />

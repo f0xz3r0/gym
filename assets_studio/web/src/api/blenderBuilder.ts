@@ -17,6 +17,8 @@ export type BuilderModel = {
   downloadable?: boolean;
   /** What stops working without this model. */
   needed_by?: string;
+  /** Installed models that use the same file: deleting only one frees no space. */
+  shares_with?: string[];
 };
 
 export type BuilderStatus = {
